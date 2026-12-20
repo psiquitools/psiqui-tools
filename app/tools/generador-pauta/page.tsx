@@ -359,6 +359,40 @@ const FARMACOS: Farmaco[] = [
             { id: "dolor", nombre: "Dolor neuropático", dosisMinima: 60, dosisInicialEstandar: 60, dosisInicialLenta: 30, dosisObjetivo: 60, dosisMaxima: 120 },
         ],
     },
+    {
+        id: "desvenlafaxina",
+        nombre: "Desvenlafaxina",
+        marcaEspana: "Pristiq®",
+        familia: "IRSN",
+        presentaciones: [50, 100],
+        momentoToma: "1 vez al día, con o sin alimentos. Tragar entero — no partir ni masticar",
+        efectosAdversosInicio: [
+            "Náuseas (frecuente al inicio)",
+            "Cefalea",
+            "Mareo",
+            "Insomnio",
+            "Sudoración",
+            "Disfunción sexual",
+        ],
+        tiempoRespuesta: "Inicio del efecto terapéutico a las 2-4 semanas; respuesta máxima a las 6-8 semanas",
+        notasGenerales: "Metabolito activo de la venlafaxina. No inhibe CYP2D6, lo que reduce interacciones farmacológicas. Monitorizar tensión arterial. Síndrome de retirada — discontinuar de forma gradual. Dosis superiores a 50 mg/día no aumentan la eficacia antidepresiva pero sí los efectos adversos.",
+        contraindicacionesAbsolutas: [
+            "IMAOs (síndrome serotoninérgico)",
+            "Hipersensibilidad conocida a desvenlafaxina o venlafaxina",
+        ],
+        contraindicacionesRelativas: [
+            "Hipertensión arterial no controlada (monitorizar PA)",
+            "Cardiopatía",
+            "Glaucoma de ángulo cerrado",
+            "Epilepsia",
+            "Insuficiencia renal moderada-grave (reducir dosis; máximo 50 mg/día si ClCr < 30 mL/min)",
+            "Hepatopatía grave",
+            "AINEs o anticoagulantes (aumento del riesgo de sangrado)",
+        ],
+        indicaciones: [
+            { id: "depresion", nombre: "Trastorno depresivo mayor", dosisMinima: 50, dosisInicialEstandar: 50, dosisInicialLenta: 50, dosisObjetivo: 50, dosisMaxima: 100, notas: "La dosis estándar y habitualmente eficaz es 50 mg/día; 100 mg/día no añade eficacia antidepresiva relevante" },
+        ],
+    },
     // ─── OTROS ANTIDEPRESIVOS ───
     {
         id: "mirtazapina",
@@ -1818,7 +1852,7 @@ export default function GeneradorPautaPage() {
                     <div>
                         <h1 className="text-2xl font-semibold">Generador de pauta terapéutica</h1>
                         <p className="text-sm text-slate-600">
-                            Pauta de titulación recomendada para informe clínico
+                            Referencia de dosificación por fármaco e indicación
                         </p>
                     </div>
                 </div>
@@ -1838,7 +1872,7 @@ export default function GeneradorPautaPage() {
                                 <optgroup key={familia} label={familia}>
                                     {farmacos.map((f) => (
                                         <option key={f.id} value={f.id}>
-                                            {f.nombre} ({f.marcaEspana})
+                                            {f.nombre}
                                         </option>
                                     ))}
                                 </optgroup>
@@ -1925,7 +1959,7 @@ export default function GeneradorPautaPage() {
                             <Droplets className="w-4 h-4 text-blue-600 shrink-0" />
                             <p className="text-sm font-semibold text-blue-800">Presentación líquida disponible</p>
                         </div>
-                        <p className="text-xs text-blue-600 mb-3">{farmaco.presentacionLiquida.marca}</p>
+                        {/* marca comercial oculta temporalmente */}
                         <div className="flex flex-wrap gap-x-6 gap-y-1.5">
                             {pasos.map((paso, idx) => {
                                 const liq = farmaco.presentacionLiquida!;
@@ -2012,63 +2046,9 @@ export default function GeneradorPautaPage() {
                     </div>
                 </div>
 
-                {/* Tabla de pasos */}
-                <div className="bg-white border border-slate-200 rounded-lg p-4">
-                    <h3 className="text-sm font-medium text-slate-700 mb-3">Pauta de titulación recomendada</h3>
-                    <div className="space-y-2">
-                        {pasos.map((p, idx) => (
-                            <div
-                                key={idx}
-                                className={`px-4 py-3 rounded-lg border text-sm ${p.hasta === null
-                                        ? "bg-slate-50 border-slate-300 font-medium"
-                                        : "bg-white border-slate-200"
-                                    }`}
-                            >
-                                <div className="flex justify-between items-center">
-                                    <span className="text-slate-700">
-                                        {p.descripcion}
-                                    </span>
-                                    {p.hasta === null && (
-                                        <span className="text-xs bg-slate-800 text-white px-2 py-0.5 rounded">
-                                            Mantenimiento
-                                        </span>
-                                    )}
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
+                {/* Tabla de pasos — oculto temporalmente (pautas de titulación pendientes de revisión) */}
 
-                {/* Texto para informe */}
-                <div className="bg-white border border-slate-200 rounded-lg p-4">
-                    <div className="flex justify-between items-center mb-3">
-                        <div className="flex items-center gap-2">
-                            <FileText className="w-4 h-4 text-slate-500" />
-                            <h3 className="text-sm font-medium text-slate-700">
-                                Texto para informe clínico
-                            </h3>
-                        </div>
-                        <div className="flex gap-2">
-                            <button
-                                onClick={reset}
-                                className="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-slate-200 hover:bg-slate-100 rounded transition-colors"
-                            >
-                                <RotateCcw className="w-3 h-3" />
-                                Restablecer
-                            </button>
-                            <button
-                                onClick={copyTexto}
-                                className="flex items-center gap-2 px-3 py-1.5 text-xs bg-slate-800 text-white hover:bg-slate-700 rounded transition-colors"
-                            >
-                                {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                                Copiar texto
-                            </button>
-                        </div>
-                    </div>
-                    <pre className="text-xs text-slate-700 whitespace-pre-wrap font-sans bg-slate-50 rounded p-3 leading-relaxed max-h-96 overflow-y-auto">
-                        {textoInforme}
-                    </pre>
-                </div>
+                {/* Texto para informe — oculto temporalmente (pautas de titulación pendientes de revisión) */}
 
                 {/* Nota */}
                 <div className="flex items-start gap-2 text-xs text-slate-600">
