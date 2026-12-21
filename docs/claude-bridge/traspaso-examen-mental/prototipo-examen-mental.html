@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Examen mental guiado</title>
+<meta name="claude:search" content="Herramienta para redactar el examen del estado mental en psiquiatría, apartado por apartado. Se marcan hallazgos en botones con definición, ejemplo literal y diagnóstico diferencial de cada término, y la nota formal se escribe sola. Incluye buscador de términos por descripción, avisos de causa orgánica y de riesgo, y modos aprendizaje y rápido. Parecido a una lista de comprobación clínica o asistente de exploración psicopatológica.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1117);--panel:light-dark(#f3f5fb,#161a23);--line:light-dark(#dfe3ee,#2a3040);
+--ink:light-dark(#111522,#eef0f6);--mute:light-dark(#5a6275,#9aa3b8);
+--pri:light-dark(#1b4dd8,#7d9bff);--pri-ink:light-dark(#ffffff,#0e1117);--pri-soft:light-dark(#e6ecff,#1c2544);
+--acc:light-dark(#d63a22,#ff7a63);--acc-soft:light-dark(#fdebe7,#3a1a15);
+--warn:light-dark(#8a5a00,#ffc65c);--warn-soft:light-dark(#fff4dc,#33280f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+h1,h2,h3{margin:0;line-height:1.08}
+.app{display:grid;grid-template-columns:250px minmax(0,1fr) 360px;grid-template-rows:auto minmax(0,1fr);height:100%}
+header{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:12px max(16px,2vw);border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+header h1{font-size:20px;font-weight:800;margin-right:auto}
+header h1 small{display:block;font-size:13px;font-weight:400;color:var(--mute)}
+.seg{display:flex;background:var(--panel);border-radius:999px;padding:3px;border:1px solid var(--line)}
+.seg button{border:0;background:none;border-radius:999px;padding:8px 14px;min-height:38px;font-size:14px;font-weight:600;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.sbtn{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 14px;min-height:42px;font-size:15px;color:var(--mute)}
+.sbtn svg{width:18px;height:18px}
+nav.side{border-right:1px solid var(--line);overflow-y:auto;padding:14px 10px;background:var(--panel)}
+nav.side .prog{padding:4px 10px 12px;font-size:14px;color:var(--mute)}
+.bar{height:6px;border-radius:9px;background:var(--line);margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--pri)}
+nav.side button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:none;border-radius:10px;padding:10px;min-height:44px;font-size:15px}
+nav.side button[aria-current=true]{background:var(--bg);font-weight:600;box-shadow:0 1px 0 var(--line)}
+nav.side .tag{margin-left:auto;font-size:12px;color:var(--mute)}
+.dot{flex:none;width:12px;height:12px;border-radius:50%;border:2px solid var(--mute)}
+.dot.ok{border-color:var(--pri);background:var(--bg);box-shadow:inset 0 0 0 2px var(--bg),inset 0 0 0 6px var(--pri)}
+.dot.f{border-color:var(--pri);background:var(--pri)}
+.dot.p{border-color:var(--acc);background:linear-gradient(90deg,var(--acc) 50%,transparent 50%)}
+.dot.al{border-color:var(--acc);background:var(--acc)}
+.pills{display:none}
+main{overflow-y:auto;padding:22px max(16px,3vw) 120px}
+.shead{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.shead h2{font-size:clamp(30px,4vw,42px);font-weight:800;margin-right:auto}
+.state{font-size:14px;color:var(--mute);padding-top:10px}
+.intro{color:var(--mute);max-width:68ch;margin:6px 0 16px}
+.skel{display:inline-block;font-size:13px;background:var(--warn-soft);color:var(--warn);border-radius:6px;padding:2px 8px;margin-left:6px;vertical-align:middle}
+.alert{border-radius:10px;padding:8px 12px;margin:0 0 8px;font-size:14px}.alert summary{cursor:pointer;font-weight:600;min-height:28px;list-style:none}.alert summary::-webkit-details-marker{display:none}.alert p{margin:6px 0 0}
+.alert b{display:block}
+.alert.o{background:var(--warn-soft);color:var(--ink);border-left:4px solid var(--warn)}
+.alert.u{background:var(--acc-soft);border-left:4px solid var(--acc)}
+.alert.f{background:var(--pri-soft);border-left:4px solid var(--pri)}
+.alert small{color:var(--mute);display:block;margin-top:2px}
+.grp{padding:14px 0}
+.grp h3{font-size:14px;font-weight:600;color:var(--mute);display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.grp h3 .req{font-size:12px;font-weight:600;color:var(--acc)}
+.grp h3 .gn{font-size:13px;font-weight:400;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{display:flex;align-items:center;border:1px solid var(--line);border-radius:999px;background:var(--bg);overflow:hidden}
+.chip button{border:0;background:none;min-height:42px;padding:8px 14px;font-size:15px;text-align:left}
+.chip .q{padding:8px 12px 8px 2px;color:var(--mute);font-size:13px;opacity:.7}
+.chip.on{border-color:var(--pri);background:var(--pri);color:var(--pri-ink)}
+.chip.on .q{color:var(--pri-ink)}
+.chip.neg.on{background:var(--pri-soft);color:var(--ink)}.chip.neg.on .q{color:var(--ink)}
+.chip.look{box-shadow:0 0 0 3px var(--pri-soft)}
+.chip .fl{display:inline-block;width:8px;height:8px;border-radius:50%;margin-left:6px;vertical-align:middle}
+.fl.o{background:var(--warn)}.fl.u{background:var(--acc)}.fl.f{background:var(--pri)}
+.card{margin-top:12px;border-radius:14px;background:var(--panel);padding:16px 18px;max-width:760px;position:relative}
+.card h4{margin:0 0 8px;font-size:19px}
+.card dl{margin:0;display:grid;gap:10px}
+.card dt{font-size:13px;font-weight:600;color:var(--mute)}
+.card dd{margin:0}
+.card .quote{font-style:italic;border-left:3px solid var(--pri);padding-left:10px}
+.card .x{position:absolute;top:8px;right:8px;border:0;background:none;width:44px;height:44px;font-size:22px;color:var(--mute)}
+.card .addb{margin-top:12px;border:0;border-radius:10px;padding:10px 14px;min-height:44px;background:var(--ink);color:var(--bg);font-weight:600}
+.qs{margin-top:16px;border-radius:14px;border:1px solid var(--line);padding:4px 16px}
+.qs summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+.qs ul{margin:0 0 12px;padding-left:20px}.qs li{margin:6px 0}
+.qs .tip{color:var(--mute)}
+.free{margin-top:18px}
+.free label{font-weight:700;display:block;margin-bottom:6px}
+.free textarea{width:100%;min-height:84px;border:1.5px solid var(--line);border-radius:12px;padding:12px;font:16px/1.45 inherit;background:var(--bg);color:var(--ink);resize:vertical}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.btn{border:1.5px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 16px;min-height:46px;font-weight:600;font-size:15px}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:var(--pri-ink)}
+.btn.okd{background:var(--pri-soft);border-color:var(--pri)}
+aside.note{border-left:1px solid var(--line);overflow-y:auto;background:var(--panel);padding:18px 18px 40px;display:flex;flex-direction:column;gap:12px}
+aside.note h2{font-size:20px;font-weight:800;display:flex;align-items:center;gap:8px}
+aside.note h2 .x{margin-left:auto;display:none;border:0;background:none;width:44px;height:44px;font-size:24px}
+.ntext{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px;font-size:15px;line-height:1.55}
+.ntext p{margin:0 0 9px}.ntext p:last-child{margin:0}
+.ntext .pend{color:var(--acc);font-weight:600}
+.ntext b{font-weight:700}
+.nact{display:flex;gap:8px;flex-wrap:wrap}
+.priv{font-size:13px;color:var(--mute)}
+.bottom{display:none}
+.overlay{position:fixed;inset:0;background:color-mix(in srgb,#000 45%,transparent);z-index:20;display:none;align-items:flex-start;justify-content:center;padding:max(16px,6vh) 16px 16px}
+.overlay.open{display:flex}
+.sbox{background:var(--bg);border-radius:18px;width:min(680px,100%);max-height:88vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px #0005}
+.sbox .top{padding:16px;border-bottom:1px solid var(--line)}
+.sbox .top label{font-weight:800;font-size:20px;display:block;margin-bottom:4px}
+.sbox .top p{margin:0 0 10px;color:var(--mute);font-size:14px}
+.sbox input{width:100%;font:17px inherit;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink)}
+.res{overflow-y:auto;padding:8px}
+.r{padding:12px;border-radius:12px;display:grid;gap:4px}
+.r:hover{background:var(--panel)}
+.r .rt{font-weight:700;font-size:17px}.r .rw{font-size:13px;color:var(--mute)}
+.r .rd{font-size:15px}
+.r .rb{display:flex;gap:8px;margin-top:4px}
+.r .rb button{border:1.5px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 12px;min-height:42px;font-weight:600;font-size:14px}
+.r .rb button.on{background:var(--pri);color:var(--pri-ink);border-color:var(--pri)}
+.empty{padding:16px;color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:30;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}
+.demo{font-size:13px;color:var(--mute);margin:0 0 14px}
+.demo button{border:0;background:none;color:var(--pri);text-decoration:underline;padding:4px;min-height:32px;font-size:13px}
+.kbd{font-size:13px;color:var(--mute);margin-top:22px}
+@media (max-width:1180px){.app{grid-template-columns:230px minmax(0,1fr)}aside.note{position:fixed;inset:0 0 0 auto;width:min(440px,100%);z-index:15;transform:translateX(100%);transition:transform .2s;box-shadow:-10px 0 40px #0003}aside.note.open{transform:none}aside.note h2 .x{display:block}.bottom{display:flex}}
+@media (max-width:760px){
+.app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
+nav.side{display:none}
+header{padding:10px 16px;gap:8px}header h1{font-size:18px;width:100%}header h1 small{display:none}
+.sbtn{flex:1}.sbtn span.k{display:none}
+.pills{display:flex;gap:6px;overflow-x:auto;padding:8px 16px;border-bottom:1px solid var(--line);background:var(--panel);scroll-snap-type:x proximity}
+.pills button{flex:none;display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 12px;min-height:40px;font-size:14px;scroll-snap-align:start}
+.pills button[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pills button[aria-current=true] .dot{border-color:var(--bg)}
+main{padding:16px 16px 120px}
+}
+.bottom{position:fixed;left:0;right:0;bottom:0;z-index:10;gap:8px;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line)}
+.bottom .btn{flex:1}
+.bottom .btn.pri{flex:1.4}
+.cnt{display:inline-block;min-width:22px;padding:0 6px;border-radius:9px;background:var(--acc);color:#fff;font-size:12px;margin-left:6px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <h1>Examen mental guiado</h1>
+  <button class="sbtn" id="openSearch" aria-label="Buscar término"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>¿Cómo describo esto?<span class="k">&nbsp;·&nbsp;/</span></button>
+  <div class="seg" role="group" aria-label="Modo">
+    <button id="mLearn" aria-pressed="true">Aprendizaje</button>
+    <button id="mFast" aria-pressed="false">Rápido</button>
+  </div>
+</header>
+<div class="pills" id="pills" aria-label="Apartados"></div>
+<nav class="side" id="side" aria-label="Apartados"></nav>
+<main id="main"></main>
+<aside class="note" id="note" aria-label="Nota">
+  <h2>Nota del examen mental <button class="x" id="closeNote" aria-label="Cerrar nota">×</button></h2>
+  <div id="nalerts"></div>
+  <div class="ntext" id="ntext"></div>
+  <div class="nact">
+    <button class="btn pri" id="copy">Copiar nota</button>
+    <button class="btn" id="reset">Empezar de cero</button>
+  </div>
+  <p class="priv">Todo ocurre en tu navegador: no se envía ni se guarda nada, y al recargar la página se borra. No escribas nombres ni datos que identifiquen al paciente.</p>
+</aside>
+<div class="bottom" id="bottom">
+  <button class="btn" id="prevB">‹ Anterior</button>
+  <button class="btn" id="noteB">Nota<span id="ncount"></span></button>
+  <button class="btn pri" id="nextB">Siguiente ›</button>
+</div>
+</div>
+
+<div class="overlay" id="ov" role="dialog" aria-modal="true" aria-labelledby="sLab">
+  <div class="sbox">
+    <div class="top">
+      <label id="sLab" for="q">¿Cómo describo esto?</label>
+      <p>Escribe con tus palabras lo que ves u oyes y te propongo el término técnico. Por ejemplo: «salta de un tema a otro», «se queda callado de golpe», «dice que le meten ideas».</p>
+      <input id="q" type="search" autocomplete="off" placeholder="Describe lo que observas…">
+    </div>
+    <div class="res" id="res"></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+// ---------- Datos ----------
+// I(id, término, frase para la nota, definición, ejemplo literal, no confundir con, palabras clave, banderas)
+// banderas: o = descartar causa orgánica/tóxica, u = posible urgencia, f = posible causa farmacológica, n = hallazgo negativo (explorado sin alteración), r = obliga a explorar riesgo
+const I=(id,t,n,d,e,c,k,f)=>({id,t,n:n||t.toLowerCase(),d:d||'',e:e||'',c:c||'',k:k||'',f:f||''});
+const S=[
+{id:'aspecto',name:'Aspecto y actitud',skel:1,groups:[
+ {id:'asp',nl:'',l:'Aspecto',norm:'aspecto cuidado, aparenta la edad referida',it:[I('cuidado','Cuidado'),I('descuidado','Descuidado','aspecto descuidado','','','','sucio desaliñado mal olor higiene'),I('apmas','Aparenta más edad','aparenta más edad de la referida'),I('apmenos','Aparenta menos edad','aparenta menos edad de la referida'),I('extrav','Vestimenta llamativa o extravagante','vestimenta llamativa','','','','ropa rara colores maquillaje excesivo')]},
+ {id:'act',l:'Actitud',norm:'actitud colaboradora',it:[I('colab','Colaboradora','actitud colaboradora','','','','','n'),I('reticente','Reticente','reticente','','','','no quiere hablar contesta poco'),I('suspicaz','Suspicaz','suspicaz','','','','desconfiado mira de reojo'),I('hostil','Hostil','hostil','','','','enfadado agresivo verbal amenaza','r'),I('desinh','Desinhibida','desinhibida','','','','confianzudo bromea excesivo'),I('demand','Demandante','demandante')]},
+ {id:'cont',l:'Contacto',norm:'contacto visual adecuado',it:[I('cvad','Contacto visual adecuado','contacto visual adecuado','','','','','n'),I('cvev','Contacto visual evitativo','contacto visual evitativo','','','','no me mira'),I('cvfijo','Mirada fija','mirada fija','','','','mira fijamente sin parpadear')]}
+]},
+{id:'conciencia',name:'Conciencia y atención',skel:1,groups:[
+ {id:'niv',nl:'',l:'Nivel de conciencia',norm:'consciente, alerta',it:[I('vigil','Vigil, alerta','consciente y alerta','','','','','n'),I('somn','Somnolencia','somnoliento','','','','dormido adormilado','o'),I('obnub','Obnubilación','obnubilado','','','','confuso adormilado embotado','o'),I('fluct','Nivel fluctuante','nivel de conciencia fluctuante','','','','a ratos bien a ratos confuso','o')]},
+ {id:'aten',nl:'',l:'Atención',norm:'atención y concentración conservadas',it:[I('atcons','Conservada','atención conservada','','','','','n'),I('hipopro','Hipoprosexia','hipoprosexia','','','','le cuesta concentrarse no se fija'),I('distr','Distraibilidad','distraibilidad','','','','cualquier ruido lo distrae'),I('inatfl','Inatención fluctuante','inatención fluctuante','','','','se pierde a ratos no sigue','o')]}
+]},
+{id:'orientacion',name:'Orientación',skel:1,groups:[
+ {id:'or',nl:'',l:'Orientación',norm:'orientado en tiempo, espacio y persona',it:[I('or3','Orientado en las tres esferas','orientado en tiempo, espacio y persona','','','','','n'),I('dtemp','Desorientación temporal','desorientación temporal','','','','no sabe la fecha el día','o'),I('desp','Desorientación espacial','desorientación espacial','','','','no sabe dónde está','o'),I('dauto','Desorientación autopsíquica','desorientación autopsíquica','','','','no sabe quién es su nombre','o')]}
+]},
+{id:'memoria',name:'Memoria y cognición',skel:1,groups:[
+ {id:'mem',nl:'',l:'Memoria',norm:'sin alteraciones groseras de memoria a la exploración',it:[I('mrec','Déficit de memoria reciente','déficit de memoria reciente','','','','olvida lo que le acabo de decir','o'),I('mrem','Déficit de memoria remota','déficit de memoria remota','','','','','o'),I('fabul','Fabulaciones','fabulaciones','','','','rellena huecos inventa recuerdos','o'),I('quejas','Quejas subjetivas de memoria','quejas subjetivas de memoria sin déficit objetivable')]},
+ {id:'abs',l:'Abstracción',norm:'capacidad de abstracción conservada',it:[I('concreto','Pensamiento concreto','pensamiento concreto, con interpretación literal de refranes','','','','literal refranes no entiende metáforas')]}
+]},
+{id:'lenguaje',name:'Lenguaje',skel:1,groups:[
+ {id:'len',nl:'',l:'Lenguaje',norm:'lenguaje fluido, de tono, volumen y velocidad normales',it:[I('presion','Presión del habla','presión del habla','','','','habla sin parar no se le puede interrumpir'),I('hipof','Hipofonía','hipofonía','','','','habla bajito'),I('hiperf','Hiperfonía','hiperfonía','','','','grita habla alto'),I('mutismo','Mutismo','mutismo','','','','no habla nada'),I('ecolalia','Ecolalia','ecolalia','','','','repite lo que le digo'),I('verbig','Verbigeración','verbigeración','','','','repite palabras sin sentido'),I('parafas','Parafasias','parafasias','','','','cambia palabras dice palabras equivocadas','o'),I('disart','Disartria','disartria','','','','habla arrastrada pastosa','o')]}
+]},
+{id:'pensamiento',name:'Pensamiento',intro:'Curso, forma y contenido por separado. Toca ⓘ para ver qué es cada término.',groups:[
+ {id:'curso',l:'Curso',norm:'curso de velocidad y fluidez normales',it:[
+  I('taqui','Taquipsiquia','taquipsiquia','Aceleración del curso del pensamiento. Se infiere por un discurso rápido y abundante que cuesta interrumpir.','«Vine porque, bueno, mi hermana dice que no duermo, pero es que tengo tanto que hacer, ¿sabe? y además pensé en abrir un negocio…»','Presión del habla, que es su expresión verbal y puede ir sin aceleración ideativa (p. ej. ansiedad). La verborrea ansiosa no suele saltar de tema.','rapido acelerado habla mucho no para atropella va muy deprisa'),
+  I('fuga','Fuga de ideas','fuga de ideas','Grado máximo de taquipsiquia: saltos continuos entre ideas unidas por asociaciones superficiales (sonido, rima, estímulos del entorno), sin llegar a la meta.','«Vine en coche, coche rojo, rojo como la sangre, la sangre de Cristo, Cristo nos salva, ¿usted se salva?»','Pérdida de asociaciones: en la fuga el nexo entre una idea y la siguiente se puede reconstruir; en la pérdida de asociaciones no.','salta de un tema a otro rima juegos de palabras asocia por sonido'),
+  I('bradi','Bradipsiquia','bradipsiquia, con latencia de respuesta aumentada','Enlentecimiento del curso: respuestas con latencia aumentada, discurso lento y escaso.','(Tras una pausa larga) «…Bien… no sé… normal.»','Bloqueo, que es una interrupción brusca y no una lentitud global. Valora también hipotiroidismo, fármacos sedantes, cuadros confusionales y parkinsonismo.','lento tarda en contestar pausas largas le cuesta responder'),
+  I('bloqueo','Bloqueo del pensamiento','bloqueos del pensamiento','Interrupción brusca del curso sin causa aparente. El paciente pierde el hilo y a veces lo vive como que le quitan el pensamiento.','«Le decía que mi hermano… (silencio de varios segundos) …perdón, no sé de qué hablábamos.»','Robo del pensamiento (vivencia de que alguien se lo quita), distracción por alucinaciones, ausencias epilépticas e inatención.','se queda en blanco se para de golpe se calla a mitad de frase pierde el hilo')
+ ]},
+ {id:'forma',l:'Forma',norm:'discurso coherente, organizado y dirigido a una meta',it:[
+  I('circ','Circunstancialidad','circunstancialidad','Llega a la meta, pero tras muchos rodeos y detalles innecesarios.','P: «¿Por qué viniste?» R: «Pues el martes, que llovía y tuve que sacar el paraguas azul, el que me regaló mi cuñada… total, que me dio el ataque y por eso vine.»','Tangencialidad: en la circunstancialidad acaba respondiendo; en la tangencialidad no.','rodeos detalles se enrolla tarda en llegar al punto al final contesta'),
+  I('tang','Tangencialidad','tangencialidad','La respuesta se aparta de la pregunta desde el principio y no vuelve a ella. Guarda una relación oblicua con lo preguntado.','P: «¿Cómo duermes?» R: «La cama de mi madre era de madera, ella trabajaba en un taller de muebles en Toledo.»','Circunstancialidad, que sí llega a la meta. Pérdida de asociaciones, donde el desvío ocurre también dentro del propio discurso y no solo respecto a la pregunta.','no contesta lo que pregunto se va por las ramas contesta otra cosa'),
+  I('perdas','Pérdida de asociaciones (descarrilamiento)','pérdida de asociaciones','Las ideas se suceden sin relación lógica comprensible entre ellas. El discurso pierde la dirección aunque cada frase pueda tener sentido.','«Trabajo en la frutería. Los gobiernos ya no miran las estrellas. Mi perro necesita zapatos nuevos.»','Fuga de ideas (el nexo se reconstruye y hay aceleración). Incoherencia, donde se desorganiza también la frase.','no se entiende cambia de tema sin relación ideas sueltas descarrila'),
+  I('incoh','Incoherencia (disgregación)','incoherencia','Desorganización que alcanza la estructura de la frase; el discurso resulta incomprensible ("ensalada de palabras").','«La ventana come los lunes porque azul hay que decir lo del médico.»','Afasia de Wernicke (neologismos y parafasias con poca conciencia del déficit) y síndrome confusional. En un primer episodio o con inicio brusco, descarta causa neurológica.','no se le entiende nada ensalada de palabras frases sin sentido','o'),
+  I('persev','Perseveración','perseveración','Repetición de la misma respuesta o idea ante preguntas o estímulos distintos.','P: «¿Qué día es hoy?» R: «El hospital.» P: «¿Y cuántos años tienes?» R: «El hospital.»','Verbigeración (repetición de palabras o frases sin estímulo y sin sentido) y ecolalia (repite lo que dice el otro). Sugiere organicidad: lesión frontal, demencia, cuadro confusional.','repite lo mismo contesta igual a todo se queda pegado','o'),
+  I('neolog','Neologismos','neologismos','Palabras inventadas, o palabras existentes con un significado privado que solo entiende el paciente.','«Me están haciendo la transcordiación por las noches.»','Parafasias (errores de selección de palabra de origen afásico) y regionalismos o jerga.','palabras inventadas palabras raras que no existen'),
+  I('pobrez','Pobreza del contenido','pobreza del contenido del pensamiento','Discurso de cantidad suficiente que transmite muy poca información: vago, repetitivo o excesivamente abstracto.','«Bueno, la vida es así, las cosas son como son, uno tiene que estar, ¿no?, y pues ahí.»','Pobreza del habla (alogia: habla escasa), que se valora en cantidad, no en información. Bajo nivel cultural o barrera idiomática.','habla pero no dice nada vacío vago')
+ ]},
+ {id:'tipo',l:'Contenido: tipo de idea',nl:'Contenido',norm:'no se objetivan ideas delirantes, sobrevaloradas ni obsesivas',it:[
+  I('idel','Idea delirante','ideación delirante','Creencia falsa o sin fundamento suficiente, sostenida con convicción absoluta, irreductible a la argumentación y no compartida por su grupo sociocultural.','«Sé que los vecinos me graban por el enchufe. No es una sospecha: lo sé.»','Idea sobrevalorada (sin convicción absoluta) y creencias culturales o religiosas compartidas. Pregunta siempre por la convicción y por si actúa en consecuencia.','cree cosas falsas convencido nadie le saca de ahi lo persiguen'),
+  I('ideloid','Idea deliroide (secundaria)','ideas deliroides','Idea de aspecto delirante que se comprende a partir de otra vivencia, sobre todo del estado de ánimo (ruina o culpa en la depresión; grandeza en la manía).','«Hemos perdido todo por mi culpa, mis hijos se van a quedar en la calle.» (con cuentas saneadas y en un episodio depresivo grave)','Idea delirante primaria, que no se deriva de otra vivencia. La distinción orienta el diagnóstico (congruencia afectiva).','delirio por la depresion ruina culpa comprensible por el animo'),
+  I('percdel','Percepción delirante','percepción delirante','Una percepción normal adquiere de golpe un significado anormal y autorreferencial, sin motivo comprensible. Síntoma de primer rango de Schneider.','«Vi el semáforo ponerse en rojo y supe que me iban a matar esa noche.»','Ilusión (la percepción está distorsionada; aquí es correcta y lo anormal es el significado). Interpretación delirante (deriva de un delirio previo).','ve algo normal y le da significado señal mensaje especial para el'),
+  I('isobre','Idea sobrevalorada','idea sobrevalorada','Creencia comprensible y no absurda que domina la vida del paciente con una carga afectiva desproporcionada. Admite algo de duda.','«Si paso de 45 kilos todo el mundo verá que soy un desastre; no puedo permitirlo.»','Idea delirante (convicción absoluta, irreductible) e idea obsesiva (vivida como absurda y resistida).','obsesionado con una idea preocupacion que domina cuerpo peso'),
+  I('iobs','Idea obsesiva','ideas obsesivas','Pensamiento, imagen o impulso intrusivo, reconocido como propio, egodistónico, que genera ansiedad y lucha por neutralizarlo.','«Me viene la imagen de empujar a mi hijo por la escalera. Me horroriza; sé que nunca lo haría, pero no se va.»','Inserción del pensamiento (se vive como ajeno) y rumiación depresiva (egosintónica). Una obsesión de daño egodistónica no equivale a riesgo heteroagresivo: documenta la egodistonía.','pensamientos que no quiere imagenes intrusivas manias comprobar'),
+  I('rumia','Rumiaciones','rumiaciones','Pensamientos repetitivos y egosintónicos sobre preocupaciones, culpa o el pasado, sin vivencia de absurdo.','«Le doy vueltas todo el día a por qué me dejó, qué hice mal.»','Ideas obsesivas, que son egodistónicas y se resisten.','le da vueltas a todo no deja de pensar en lo mismo'),
+  I('insert','Inserción del pensamiento','vivencia de inserción del pensamiento','El paciente vive que algunos de sus pensamientos no son suyos, sino que se los meten desde fuera.','«Esa idea no es mía, me la meten por la antena del edificio.»','Idea obsesiva, que se reconoce como propia aunque no se desee.','le meten ideas pensamientos que no son suyos'),
+  I('robo','Robo del pensamiento','vivencia de robo del pensamiento','Vivencia de que le sustraen los pensamientos desde fuera, a menudo acompañando a un bloqueo.','«Estaba pensando y de pronto me lo quitaron; se lo llevan.»','Bloqueo sin vivencia de agencia externa y fallos de concentración.','le quitan los pensamientos se los roban'),
+  I('difus','Difusión del pensamiento','vivencia de difusión del pensamiento','Vivencia de que los propios pensamientos se transmiten y los demás pueden conocerlos.','«No hace falta que se lo cuente, usted ya lo sabe; todos en el metro lo saben.»','Autorreferencialidad sin la vivencia de transmisión. Sonorización del pensamiento (lo oye en voz alta).','los demas saben lo que piensa le leen la mente'),
+  I('control','Vivencias de control o pasividad','vivencias de control','Experiencia de que actos, emociones, impulsos o sensaciones son impuestos o dirigidos por una fuerza externa.','«No muevo yo el brazo; lo mueven ellos a distancia.»','Despersonalización (sensación de extrañeza o de ser autómata, con juicio de realidad conservado).','lo controlan lo manejan como marioneta mueven su cuerpo')
+ ]},
+ {id:'tema',l:'Contenido: temática',nl:'Temática',it:[
+  I('perj','Perjuicio o persecución','perjuicio','Creencia de que alguien quiere dañarle, espiarle o conspira contra él.','«Me quieren envenenar; por eso solo como latas.»','Suspicacia de rasgo y miedo justificado (violencia real). Pregunta quién, por qué y qué piensa hacer.','lo persiguen le quieren hacer daño envenenar espiar','r'),
+  I('autoref','Autorreferencia','autorreferencia','Interpreta hechos neutros como dirigidos a él.','«Cuando la tele dice "hay que cambiar", me lo dicen a mí.»','Ideas de referencia de la fobia social o la paranoia sensitiva, con duda conservada.','todo va con el la tele le habla hablan de el'),
+  I('grand','Grandeza','grandeza','Creencia de poderes, identidad, misión o riqueza extraordinarios.','«Soy el elegido para unir a todas las religiones.»','Autoestima elevada sin convicción delirante. Considera manía y causas tóxicas.','se cree importante poderes elegido millonario'),
+  I('celo','Celotipia','celotipia','Convicción de infidelidad de la pareja sobre pruebas triviales.','«La taza estaba girada; eso significa que vino él.»','Celos no delirantes. Explora consumo de alcohol y riesgo hacia la pareja.','celos infidelidad pareja','r'),
+  I('erot','Erotomanía','erotomanía','Convicción de que otra persona, a menudo de mayor estatus, está enamorada de él.','«El presentador me manda señales de amor por la pantalla.»','Enamoramiento no correspondido sin convicción delirante. Explora acoso y riesgo hacia la persona objeto.','alguien famoso esta enamorado','r'),
+  I('ruina','Ruina','ruina','Convicción de haber perdido todos los bienes o de pobreza inminente.','«Estamos arruinados, no podremos pagar ni la comida.»','Preocupación económica real. Suele ser deliroide en la depresión psicótica: revisa ideación suicida.','pobre arruinado sin dinero','r'),
+  I('culpa','Culpa','culpa','Convicción de haber cometido faltas graves o de merecer castigo.','«Todo lo malo que pasa en el mundo es por mi culpa.»','Culpa proporcionada a un hecho real. Revisa ideación suicida.','culpable pecado castigo merece','r'),
+  I('hipoc','Hipocondría o somática','hipocondría','Convicción de padecer una enfermedad grave o de una alteración corporal.','«Tengo el cerebro podrido; lo noto.»','Ansiedad por la salud con duda conservada. No pases por alto patología médica real.','enfermedad grave cuerpo podrido cancer'),
+  I('nihil','Nihilista (Cotard)','nihilismo (Cotard)','Negación de la existencia del propio cuerpo, de órganos o del mundo.','«No tengo estómago; estoy muerto por dentro.»','Despersonalización. Asociado a depresión psicótica grave y también a causas neurológicas: revisa riesgo y causa orgánica.','esta muerto no tiene organos no existe','or'),
+  I('relig','Mística o religiosa','místico-religiosa','Contenido religioso con convicción delirante y vivencia personal de revelación o misión.','«Dios me habla a través de las nubes para que salve a mi familia.»','Creencias religiosas compartidas por su comunidad.','dios religion mision divina'),
+  I('infest','Infestación (parasitosis)','infestación','Convicción de estar infestado por parásitos o insectos.','«Tengo bichos debajo de la piel; mire las marcas.»','Prurito de causa dermatológica. Descarta consumo de cocaína o anfetaminas, abstinencias, déficits y fármacos.','bichos parasitos piel insectos','o'),
+  I('capgras','Falsa identificación (Capgras)','falsa identificación (Capgras)','Convicción de que una persona conocida ha sido sustituida por un impostor idéntico.','«Esa no es mi mujer; es una actriz que se le parece.»','Prosopagnosia. Frecuente en demencia y lesión cerebral: descarta causa orgánica y explora riesgo hacia el supuesto impostor.','impostor sustituido no es su familiar','or')
+ ]},
+ {id:'cdel',l:'Características del delirio',nl:'',it:[
+  I('sist','Sistematizado','delirio sistematizado','Ideas articuladas en una narrativa coherente y estable.'),
+  I('nosist','No sistematizado','delirio no sistematizado','Ideas fragmentarias, cambiantes, sin estructura.'),
+  I('repercu','Con repercusión conductual','con repercusión conductual','El paciente actúa conforme al delirio (se aísla, se defiende, denuncia, se arma).','«He puesto cerrojos y llevo un cuchillo en el bolso por si vienen.»','Conducta motivada por miedo realista. Obliga a explorar riesgo de violencia y de autolesión.','actua por el delirio se defiende cuchillo cerrojos','ur'),
+  I('critica','Sin crítica','sin crítica de las ideas','No admite ninguna duda sobre sus ideas.')
+ ]}
+],qs:['¿Has notado que tus pensamientos van más rápido o más lento de lo habitual?','¿A veces te quedas en blanco de golpe, como si te quitaran el pensamiento?','¿Sientes que alguien te mete ideas en la cabeza o que los demás saben lo que piensas?','¿Has notado cosas raras a tu alrededor, como si tuvieran un significado especial para ti?','¿Hay alguien que quiera hacerte daño? ¿Quién? ¿Por qué? ¿Qué has hecho al respecto?','¿Qué tan seguro estás, del 0 al 100? ¿Podría haber otra explicación?','¿Te vienen pensamientos o imágenes que no quieres y te cuesta quitarte?','¿Qué significa «perro que ladra no muerde»?'],
+tips:['Pregunta por la convicción y por si actúa conforme a la idea: cambia la valoración del riesgo.','Distingue lo que observas (forma, curso) de lo que el paciente refiere (contenido).','Un primer episodio psicótico, sobre todo por encima de los 40 años o con inicio brusco, necesita estudio orgánico.']},
+
+{id:'percepcion',name:'Percepción',intro:'¿Percepción sin objeto, distorsionada o vivencia de extrañeza? Luego modalidad y juicio de realidad.',groups:[
+ {id:'mod',l:'Alucinaciones por modalidad',nl:'Alucinaciones',norm:'no refiere alteraciones sensoperceptivas',it:[
+  I('aud','Auditivas','auditivas','Percepción sin objeto en modalidad auditiva, desde sonidos simples hasta voces, con cualidad de realidad y localización externa.','«Oigo a dos hombres que hablan de mí desde el piso de arriba.»','Pseudoalucinaciones (se perciben "dentro de la cabeza") y sonorización del pensamiento.','oye voces oye cosas le hablan escucha'),
+  I('vis','Visuales','visuales','Percepción visual sin objeto: desde destellos hasta figuras complejas.','«Hay un niño sentado en la silla, ¿no lo ve?»','Ilusiones visuales. Las visuales orientan a causa orgánica o tóxica (delirium, abstinencia, Lewy, Parkinson), más que a psicosis primaria.','ve cosas que no estan ve gente bichos sombras','o'),
+  I('tact','Táctiles','táctiles','Sensaciones en la piel sin estímulo: hormigueos, picaduras, tocamientos.','«Siento bichos caminando bajo la piel.»','Parestesias neuropáticas. Muy asociadas a cocaína, anfetaminas y abstinencia alcohólica.','siente bichos en la piel le tocan picores','o'),
+  I('olf','Olfativas o gustativas','olfativas o gustativas','Percepción de olores o sabores sin estímulo, a menudo desagradables.','«Huele a goma quemada todo el tiempo.» «La comida sabe a veneno.»','Alteraciones del olfato por patología ORL. Piensa en epilepsia del lóbulo temporal y lesiones orbitofrontales.','huele raro sabe raro olor a quemado','o'),
+  I('cenest','Cenestésicas','cenestésicas','Sensaciones anómalas en el interior del cuerpo, a menudo con explicación delirante.','«Me están estirando los intestinos con un imán.»','Síntomas somáticos funcionales sin cualidad alucinatoria ni explicación delirante.','siente cosas dentro del cuerpo organos se mueven'),
+  I('pseudo','Pseudoalucinaciones','pseudoalucinaciones','Percepciones vívidas que el paciente sitúa en el espacio subjetivo interno ("dentro de la cabeza"), sin la corporeidad de la alucinación.','«No es que lo oiga con los oídos, es una voz dentro de mi cabeza.»','Alucinaciones (espacio externo) y pensamiento propio intenso. La terminología varía entre escuelas: describe lo que refiere el paciente.','voz dentro de la cabeza no por los oidos'),
+  I('ilus','Ilusiones','ilusiones','Percepción distorsionada de un objeto real.','«El abrigo colgado parecía un hombre.»','Alucinación (no hay objeto). Frecuentes en estados de baja vigilancia y delirium.','confunde cosas ve una cosa como otra','o'),
+  I('alucin','Alucinosis','alucinosis','Alucinaciones con juicio de realidad conservado: el paciente sabe que no son reales.','«Veo enanitos en la pared, pero sé que es la enfermedad.»','Alucinaciones psicóticas. Orienta fuertemente a causa orgánica o tóxica (alcohol, alucinógenos, Charles Bonnet).','sabe que no es real pero lo ve','o'),
+  I('hipnag','Hipnagógicas o hipnopómpicas','alucinaciones hipnagógicas o hipnopómpicas','Alucinaciones al dormirse o al despertar. Pueden ser normales; frecuentes en narcolepsia.','«Justo al quedarme dormido oigo que me llaman.»','Alucinaciones psicóticas en vigilia.','al dormirse al despertar oye su nombre')
+ ]},
+ {id:'audc',l:'Características de las voces',nl:'Voces',it:[
+  I('terc','En tercera persona','en tercera persona','Las voces hablan del paciente ("él") en lugar de dirigirse a él.','«Dicen: "ese es tonto, mira cómo come".»'),
+  I('coment','Comentadoras','comentadoras de sus actos','Comentan lo que el paciente hace o piensa. Síntoma de primer rango de Schneider.','«Ahora se levanta, ahora va al baño…»','Pensamiento propio en voz alta.','comentan lo que hace narran'),
+  I('dialog','Dialogantes','dialogantes','Dos o más voces que conversan entre sí sobre el paciente. Síntoma de primer rango.','«Una dice que soy malo y la otra que me dejen en paz.»'),
+  I('imper','Imperativas','imperativas','Voces que ordenan hacer algo. Pregunta qué ordenan, si ha obedecido y si puede resistirse.','«Me dicen que salte por la ventana.»','Pensamientos intrusivos de daño egodistónicos (obsesiones).','le ordenan le mandan hacer cosas','ur'),
+  I('sonor','Sonorización o eco del pensamiento','sonorización del pensamiento','Oye sus propios pensamientos en voz alta, a la vez o justo después de pensarlos. Síntoma de primer rango.','«Lo que pienso suena fuera, como un eco.»','Difusión del pensamiento (los demás lo saben, sin que lo oiga).','oye sus pensamientos en voz alta eco'),
+  I('insult','Insultantes o amenazantes','de contenido insultante o amenazante','Contenido peyorativo o amenazante; frecuente en psicosis y en alucinosis alcohólica.','«Me llaman puta y dicen que me van a matar.»','','insultan amenazan','r')
+ ]},
+ {id:'obs',l:'Lo que observas',nl:'',norm:'sin conducta alucinatoria durante la entrevista',it:[
+  I('conda','Conducta alucinatoria','conducta alucinatoria durante la entrevista','Signos de estar respondiendo a estímulos no presentes, aunque el paciente lo niegue.','(Gira la cabeza hacia la puerta, se queda escuchando y responde en voz baja.)','Distraibilidad por estímulos reales. Si lo observas pero lo niega, documenta las dos cosas.','mira a la nada parece escuchar algo responde a nadie'),
+  I('solil','Soliloquios','soliloquios','Habla solo, a menudo en voz baja, como respondiendo a alguien.','','Musitación ansiosa o hábito.','habla solo murmura'),
+  I('risas','Risas inmotivadas','risas inmotivadas','Ríe sin motivo aparente, a veces en relación con experiencias alucinatorias.','','Ansiedad, desinhibición o afecto inapropiado sin alucinaciones.','se rie solo sin motivo'),
+  I('niega','Niega alucinaciones de forma explícita','niega alteraciones sensoperceptivas','Lo has preguntado de forma directa y lo niega.','','','','n')
+ ]},
+ {id:'desp',l:'Vivencias de extrañeza',nl:'',it:[
+  I('desper','Despersonalización','despersonalización','Sensación de irrealidad o extrañeza respecto a uno mismo, con juicio de realidad conservado.','«Es como si me viera desde fuera, como un robot.»','Vivencias de control (sí se atribuyen a fuerza externa). Frecuente en ansiedad, privación de sueño y consumo de cannabis.','se siente raro como fuera de si como un robot'),
+  I('desrea','Desrealización','desrealización','Sensación de que el entorno es irreal, lejano o de cartón piedra, con juicio de realidad conservado.','«Todo parece un decorado, como en una película.»','Percepción delirante (la extrañeza adquiere significado autorreferencial).','el mundo parece irreal decorado pelicula')
+ ]}
+],qs:['¿Alguna vez oyes voces o ruidos cuando no hay nadie cerca?','¿Las oyes con los oídos o dentro de la cabeza? ¿De dónde vienen?','¿Qué dicen? ¿Hablan de ti o te hablan a ti? ¿Te ordenan hacer algo? ¿Lo has hecho?','¿Ves cosas que otros no ven? ¿Notas olores, sabores o sensaciones raras en la piel o el cuerpo?','¿Has sentido que tú o lo que te rodea es irreal o extraño?'],
+tips:['Si no lo has preguntado de forma directa, no escribas «niega».','Visuales, táctiles, olfativas o alucinosis: piensa primero en causa orgánica o tóxica.','Voces imperativas: explora siempre qué ordenan, si ha obedecido y riesgo.']},
+
+{id:'afecto',name:'Afecto y ánimo',skel:1,groups:[
+ {id:'an',l:'Ánimo',norm:'eutímico',it:[I('eut','Eutímico','eutímico','','','','','n'),I('hipot','Hipotimia','ánimo hipotímico','','','','triste deprimido bajo','r'),I('hipert','Hipertimia o expansividad','ánimo hipertímico, expansivo','','','','eufórico contento de mas'),I('disf','Disforia o irritabilidad','ánimo disfórico, irritable','','','','enfadado irritable'),I('ansio','Ansiedad','ansiedad','','','','nervioso angustiado')]},
+ {id:'af',l:'Afecto',norm:'afecto reactivo y congruente',it:[I('aplan','Aplanamiento afectivo','aplanamiento afectivo','','','','no expresa emociones cara de palo'),I('incong','Incongruente','afecto incongruente','','','','se rie de algo triste'),I('labil','Labilidad','labilidad afectiva','','','','cambia de llorar a reir'),I('anhed','Anhedonia','anhedonia','','','','no disfruta de nada','r'),I('desesp','Desesperanza','desesperanza','','','','no ve futuro nada va a cambiar','r')]}
+]},
+{id:'psicomotricidad',name:'Psicomotricidad',skel:1,groups:[
+ {id:'pm',nl:'',l:'Psicomotricidad',norm:'sin alteraciones psicomotoras',it:[I('inquiet','Inquietud','inquietud psicomotriz','','','','no para quieto'),I('agit','Agitación','agitación psicomotriz','','','','agitado violento no se puede contener','or'),I('enlent','Enlentecimiento','enlentecimiento psicomotor','','','','lento se mueve despacio'),I('acat','Acatisia','acatisia','','','','no puede estar sentado inquietud de piernas','f'),I('temb','Temblor','temblor','','','','tiembla','f'),I('rigid','Rigidez o signos extrapiramidales','signos extrapiramidales','','','','rigido rueda dentada','f'),I('discin','Discinesias','movimientos discinéticos','','','','movimientos boca lengua','f'),I('catat','Signos catatónicos','signos catatónicos','','','','inmovil rigido negativismo flexibilidad cerea mutismo estupor','ou')]}
+]},
+{id:'somaticas',name:'Sueño y apetito',skel:1,groups:[
+ {id:'sue',l:'Sueño',norm:'sueño conservado',it:[I('inscon','Insomnio de conciliación','insomnio de conciliación'),I('insman','Insomnio de mantenimiento','insomnio de mantenimiento'),I('desp','Despertar precoz','despertar precoz'),I('dismnec','Menor necesidad de sueño','disminución de la necesidad de sueño','','','','duerme poco y no se cansa'),I('hipers','Hipersomnia','hipersomnia')]},
+ {id:'ape',l:'Apetito',norm:'apetito conservado',it:[I('hipor','Hiporexia','hiporexia'),I('hiperor','Hiperorexia','hiperorexia'),I('pp','Pérdida de peso','pérdida de peso referida')]}
+]},
+{id:'riesgo',name:'Riesgo',must:1,intro:'Obligatorio. Marca también lo que el paciente niega de forma explícita.',groups:[
+ {id:'suic',l:'Ideación suicida',req:1,nl:'',it:[
+  I('nieg','Niega ideas de muerte e ideación suicida','niega ideas de muerte e ideación autolítica','Lo has preguntado de forma directa, incluido el pasado reciente, y lo niega.','','La ausencia de verbalización no excluye riesgo: valora la coherencia con el resto de la exploración y la información de terceros.','','n'),
+  I('pasiva','Ideas pasivas de muerte','ideas pasivas de muerte','Deseo de estar muerto o de no despertar, sin pensamiento de quitarse la vida.','«A veces pienso que ojalá no despertara.»','Ideación suicida activa. Pregunta siempre el siguiente escalón.','ojala no despertar estar muerto cansado de vivir'),
+  I('activa','Ideación suicida activa sin plan','ideación autolítica activa, sin plan estructurado','Pensamiento de quitarse la vida, sin método ni plan concretos.','«He pensado en matarme, pero no sé cómo lo haría.»','','piensa en matarse quitarse la vida suicidarse','r'),
+  I('plan','Con plan estructurado','ideación autolítica con plan estructurado','Ha pensado método, lugar o momento.','«Lo haría con las pastillas de mi madre cuando se vaya de viaje.»','','plan metodo como cuando','ur'),
+  I('intenc','Con intencionalidad','con intencionalidad','Expresa intención de llevarlo a cabo, o no puede asegurar que no lo hará.','«Si esto sigue así, lo voy a hacer.»','','intencion lo va a hacer','ur'),
+  I('prepar','Preparativos o actos de despedida','preparativos o actos de despedida','Acumula medios, escribe notas, regala objetos o cierra asuntos.','','','despedida nota regalar acumular pastillas','ur'),
+  I('medios','Acceso a medios letales','acceso a medios letales','Tiene a mano el método pensado (fármacos acumulados, armas, altura).','','','pastillas en casa arma','ur'),
+  I('tent','Tentativa reciente','tentativa autolítica reciente','Intento de suicidio en los días o semanas previos. Describe método, letalidad, planificación y si buscó ayuda.','','Autolesión sin finalidad suicida.','intento suicidio sobredosis','ur')
+ ]},
+ {id:'auto',l:'Autolesiones',nl:'',it:[
+  I('noautol','Niega autolesiones','niega autolesiones','','','','','n'),
+  I('autol','Autolesiones sin finalidad suicida','autolesiones sin finalidad suicida','Daño autoinfligido para regular emociones, sin intención de morir. Describe método, frecuencia y última vez.','«Me corto para que se me pase la angustia, no para morirme.»','Tentativa: pregunta siempre por la intención. Las autolesiones aumentan el riesgo de suicidio a medio plazo.','se corta se quema se pega','r')
+ ]},
+ {id:'het',l:'Heteroagresividad',req:1,nl:'',it:[
+  I('niehet','Niega ideación heteroagresiva','niega ideación heteroagresiva','Lo has preguntado de forma directa.','','','','n'),
+  I('hetid','Ideación heteroagresiva hacia persona identificada','ideación heteroagresiva hacia persona identificada','Piensa en dañar a alguien concreto. Explora plan, medios, motivación delirante y acceso a la persona.','«Si vuelvo a ver a mi vecino le voy a abrir la cabeza.»','Expresión de enfado sin intención. Las obsesiones de daño egodistónicas no son ideación heteroagresiva.','quiere hacer daño a alguien matar a','u'),
+  I('agrrec','Conducta agresiva reciente','conducta heteroagresiva reciente','Agresiones físicas recientes. Describe contra quién y en qué contexto.','','','pego agredio rompio cosas','r'),
+  I('armas','Acceso a armas','acceso a armas','','','','arma cuchillo pistola','u')
+ ]},
+ {id:'men',l:'Menores o personas dependientes a cargo',req:1,nl:'',it:[
+  I('nomen','Sin menores ni dependientes a cargo','sin menores ni personas dependientes a su cargo','','','','','n'),
+  I('menor','Tiene menores o dependientes a cargo','con menores o personas dependientes a su cargo','Pregunta quién los cuida ahora y si el cuadro afecta a su cuidado.','','','hijos niños cuida a su madre'),
+  I('menriesgo','Posible riesgo para menores o dependientes','posible situación de riesgo para menores o dependientes a cargo','Negligencia por el cuadro, inclusión de los hijos en el delirio, ideas de suicidio ampliado.','«Si me voy, me llevo a mis hijos conmigo; no los dejo en este mundo.»','','hijos en el delirio suicidio ampliado negligencia','u')
+ ]},
+ {id:'fac',l:'Factores de riesgo y protectores',nl:'',it:[
+  I('antent','Tentativas previas','antecedentes de tentativas autolíticas','','','','intentos anteriores'),
+  I('toxac','Consumo activo de tóxicos','consumo activo de tóxicos','','','','alcohol drogas','o'),
+  I('impuls','Impulsividad','impulsividad'),
+  I('aislam','Aislamiento o escaso apoyo','escaso apoyo sociofamiliar'),
+  I('estres','Pérdida o estresor reciente','estresor vital reciente','','','','separacion despido duelo'),
+  I('prot','Factores protectores presentes','refiere factores protectores','Nombra cuáles en el texto libre (hijos, creencias, vínculo terapéutico, proyectos).')
+ ]}
+],qs:['¿Has pensado que no vale la pena vivir, o que estarías mejor muerto?','¿Has pensado en quitarte la vida? ¿Cómo lo harías? ¿Cuándo? ¿Tienes acceso a eso?','¿Qué te ha frenado hasta ahora?','¿Lo has intentado alguna vez? ¿Qué pasó?','¿Has pensado en hacer daño a alguien? ¿A quién?','¿Quién cuida de tus hijos o de las personas a tu cargo mientras tanto?'],
+tips:['Preguntar por el suicidio no lo induce. Hazlo de forma directa y escalonada.','NICE NG225 (autolesiones, 2022) desaconseja usar escalas o herramientas de riesgo para predecir el suicidio o decidir el tratamiento: úsalas para estructurar la entrevista, no para clasificar.','Si hay plan, intencionalidad, tentativa reciente o riesgo para terceros: avisa al adjunto antes de cerrar la valoración.']},
+
+{id:'juicio',name:'Juicio e insight',skel:1,groups:[
+ {id:'ins',nl:'',l:'Conciencia de enfermedad',norm:'conciencia de enfermedad presente',it:[I('inspres','Presente','conciencia de enfermedad presente','','','','','n'),I('inspar','Parcial','conciencia de enfermedad parcial'),I('insaus','Ausente','sin conciencia de enfermedad','','','','no cree que este enfermo')]},
+ {id:'jr',nl:'',l:'Juicio de realidad',norm:'juicio de realidad conservado',it:[I('jrcons','Conservado','juicio de realidad conservado','','','','','n'),I('jralt','Alterado','juicio de realidad alterado')]},
+ {id:'adh',nl:'',l:'Tratamiento',it:[I('acept','Acepta el tratamiento propuesto','acepta el tratamiento propuesto','','','','','n'),I('rech','Rechaza el tratamiento','rechaza el tratamiento propuesto')]}
+]}
+];
+
+const ORGMSG='Descarta causa orgánica, tóxica o farmacológica antes de cerrar el diagnóstico: constantes, glucemia capilar, analítica con iones, función renal y hepática, hemograma, TSH, tóxicos en orina y revisión de fármacos. Valora neuroimagen o neurología según la clínica. Ajústalo al protocolo de tu hospital.';
+const URGMSG='Posible urgencia. Avisa al adjunto antes de cerrar la valoración.';
+const FARMSG='Revisa causa farmacológica: antipsicóticos, cambios de dosis recientes, ISRS, litio, interacciones.';
+
+// ---------- Estado (solo en memoria) ----------
+const st={cur:'pensamiento',mode:'learn',sel:{},ok:{},free:{},look:{},q:''};
+try{const m=localStorage.getItem('em-mode');if(m==='fast'||m==='learn')st.mode=m}catch(e){}
+const IDX={};S.forEach(s=>s.groups.forEach(g=>g.it.forEach(i=>{IDX[s.id+'/'+i.id]={s,g,i}})));
+const DEMO={'pensamiento':['taqui','fuga','idel','perj','grand','sist'],'percepcion':['aud','coment'],'conciencia':['vigil','atcons'],'orientacion':['or3']};
+let demo=true;
+function loadDemo(){st.sel={};for(const s in DEMO)st.sel[s]=new Set(DEMO[s]);st.ok={aspecto:true};st.free={pensamiento:'Refiere convicción de que «el Gobierno ha elegido mi proyecto para salvar la economía».'};}
+loadDemo();
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nrm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const sel=sid=>st.sel[sid]||(st.sel[sid]=new Set());
+const sec=id=>S.find(s=>s.id===id);
+
+function status(s){
+  const set=sel(s.id);
+  if(s.must){
+    const done=s.groups.filter(g=>g.req).every(g=>g.it.some(i=>set.has(i.id)));
+    if(done)return [...set].some(id=>!IDX[s.id+'/'+id].i.f.includes('n'))?'f':'ok';
+    return set.size?'p':'none';
+  }
+  if(set.size)return [...set].some(id=>!IDX[s.id+'/'+id].i.f.includes('n'))?'f':'ok';
+  return st.ok[s.id]?'ok':'none';
+}
+const LBL={none:'No explorado',ok:'Explorado, sin alteraciones',f:'Con hallazgos',p:'Incompleto'};
+
+function alerts(){
+  const o=[],u=[],f=[],r=[];
+  S.forEach(s=>sel(s.id).forEach(id=>{const i=IDX[s.id+'/'+id].i;if(i.f.includes('o'))o.push(i.t);if(i.f.includes('u'))u.push(i.t);if(i.f.includes('f'))f.push(i.t);if(i.f.includes('r'))r.push(i.t)}));
+  const out=[];
+  if(u.length)out.push({k:'u',h:URGMSG,w:u});
+  if(r.length&&status(sec('riesgo'))!=='f'&&status(sec('riesgo'))!=='ok')out.push({k:'u',h:'Estos hallazgos obligan a explorar el riesgo, y aún no está completo.',w:r,go:'riesgo'});
+  if(o.length)out.push({k:'o',h:ORGMSG,w:o});
+  if(f.length)out.push({k:'f',h:FARMSG,w:f});
+  return out;
+}
+const SHORT={u:'Posible urgencia: avisa al adjunto',r:'Falta explorar el riesgo',o:'Descarta causa orgánica o tóxica',f:'Revisa causa farmacológica'};
+function alertHTML(list,compact){return list.map(a=>`<details class="alert ${a.k}"><summary>${esc(SHORT[a.go?'r':a.k])} ›</summary><p>${esc(a.h)}</p><small>Por: ${a.w.map(esc).join(', ')}</small>${a.go&&!compact?`<button class="btn" data-go="${a.go}" style="margin-top:8px">Ir a Riesgo</button>`:''}</details>`).join('')}
+
+// ---------- Render ----------
+function dotCls(s){const x=status(s);return x==='f'?'f':x==='ok'?'ok':x==='p'?'p':''}
+function renderNav(){
+  const done=S.filter(s=>status(s)!=='none'&&status(s)!=='p').length;
+  $('side').innerHTML=`<div class="prog">${done} de ${S.length} apartados explorados<div class="bar"><i style="width:${done/S.length*100}%"></i></div></div>`+
+   S.map(s=>`<button data-s="${s.id}" aria-current="${s.id===st.cur}"><span class="dot ${dotCls(s)}"></span>${esc(s.name)}${s.must?'<span class="tag">obligatorio</span>':s.skel?'<span class="tag">esqueleto</span>':''}</button>`).join('');
+  $('pills').innerHTML=S.map(s=>`<button data-s="${s.id}" aria-current="${s.id===st.cur}"><span class="dot ${dotCls(s)}"></span>${esc(s.name)}</button>`).join('');
+  const c=$('pills').querySelector('[aria-current=true]');try{c?.scrollIntoView?.({block:'nearest',inline:'center'})}catch(e){}
+}
+function chip(s,i){
+  const on=sel(s.id).has(i.id),learn=st.mode==='learn'&&i.d;
+  const fl=i.f.includes('u')?'u':i.f.includes('o')?'o':i.f.includes('f')?'f':'';
+  return `<span class="chip ${on?'on':''} ${i.f.includes('n')?'neg':''} ${st.look[s.id]===i.id?'look':''}"><button data-t="${i.id}" aria-pressed="${on}">${esc(i.t)}${fl?`<span class="fl ${fl}" aria-hidden="true"></span>`:''}</button>${learn?`<button class="q" data-i="${i.id}" aria-label="Qué es ${esc(i.t)}">ⓘ</button>`:''}</span>`;
+}
+function card(s,g){
+  const id=st.look[s.id];if(!id||st.mode!=='learn')return '';
+  const i=g.it.find(x=>x.id===id);if(!i)return '';
+  const on=sel(s.id).has(i.id);
+  return `<div class="card"><button class="x" data-close aria-label="Cerrar">×</button><h4>${esc(i.t)}</h4><dl>
+  <dt>Qué es</dt><dd>${esc(i.d)}</dd>
+  ${i.e?`<dt>Cómo suena</dt><dd class="quote">${esc(i.e)}</dd>`:''}
+  ${i.c?`<dt>No confundir con</dt><dd>${esc(i.c)}</dd>`:''}
+  <dt>En la nota se escribirá</dt><dd>«${esc(i.n)}»</dd></dl>
+  <button class="addb" data-t="${i.id}">${on?'Quitar de la nota':'Añadir a la nota'}</button></div>`;
+}
+function renderMain(){
+  const s=sec(st.cur),x=status(s),idx=S.indexOf(s),learn=st.mode==='learn';
+  const al=alerts();
+  let h='';
+  if(demo)h+=`<p class="demo">Ejemplo ficticio precargado para que veas cómo funciona. <button id="clearDemo">Empezar en blanco</button></p>`;
+  h+=`<div class="shead"><h2>${esc(s.name)}${s.skel?'<span class="skel">esqueleto</span>':''}</h2><span class="state">${LBL[x]}</span></div>`;
+  if(s.intro&&learn)h+=`<p class="intro">${esc(s.intro)}</p>`;
+  h+=alertHTML(al);
+  h+=s.groups.map(g=>`<section class="grp"><h3>${esc(g.l)}${g.req?'<span class="req">obligatorio</span>':''}</h3><div class="chips">${g.it.map(i=>chip(s,i)).join('')}</div>${g.it.some(i=>i.id===st.look[s.id])?card(s,g):''}</section>`).join('');
+  if(s.qs)h+=`<details class="qs"><summary>Preguntas para explorarlo</summary><ul>${s.qs.map(q=>`<li>${esc(q)}</li>`).join('')}</ul>${s.tips?`<b>Que no se te pase</b><ul class="tip">${s.tips.map(q=>`<li>${esc(q)}</li>`).join('')}</ul>`:''}</details>`;
+  h+=`<div class="free"><label for="free-${s.id}">Matices o cita literal</label><textarea id="free-${s.id}" data-free="${s.id}" placeholder="Lo que no cabe en los botones. Usa comillas para las frases literales del paciente.">${esc(st.free[s.id]||'')}</textarea></div>`;
+  h+=`<div class="actions">${s.must?'':`<button class="btn ${st.ok[s.id]?'okd':''}" id="okB" aria-pressed="${!!st.ok[s.id]}">${sel(s.id).size?'Resto sin alteraciones':'Explorado: sin alteraciones'}${st.ok[s.id]?' ✓':''}</button>`}${idx<S.length-1?`<button class="btn pri" data-s="${S[idx+1].id}">Siguiente: ${esc(S[idx+1].name)} ›</button>`:''}</div>`;
+  $('main').innerHTML=h;
+}
+const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
+function noteLines(){
+  return S.map(s=>{
+    const x=status(s),set=sel(s.id),parts=[];
+    if(x==='none')return {s,txt:null};
+    s.groups.forEach(g=>{
+      const items=g.it.filter(i=>set.has(i.id));
+      if(items.length){const lab=g.nl!==undefined?g.nl:g.l;const t=items.map(i=>i.n).join(', ');parts.push(lab?lab+': '+t:t)}
+      else if(st.ok[s.id]&&g.norm)parts.push(g.norm);
+    });
+    let txt=parts.map(cap).join('. ');
+    if(st.free[s.id])txt+=(txt?'. ':'')+st.free[s.id].trim();
+    if(x==='p')txt+=(txt?'. ':'')+'[pendiente: completar exploración de riesgo]';
+    return {s,txt:txt.replace(/\.\s*\./g,'.')};
+  });
+}
+function renderNote(){
+  const L=noteLines();
+  $('ntext').innerHTML=L.map(l=>`<p><b>${esc(l.s.name)}.</b> ${l.txt===null?'<span class="pend">[no explorado]</span>':esc(l.txt.replace(/\.?$/,'.')).replace(/\[pendiente[^\]]*\]/g,m=>`<span class="pend">${m}</span>`)}</p>`).join('');
+  const al=alerts();
+  $('nalerts').innerHTML=alertHTML(al,true);
+  const n=al.length;$('ncount').innerHTML=n?`<span class="cnt">${n}</span>`:'';
+}
+function plain(){return noteLines().map(l=>`${l.s.name}. ${l.txt===null?'[no explorado]':l.txt.replace(/\.?$/,'.')}`).join('\n')}
+function render(){renderNav();renderMain();renderNote();
+  $('mLearn').setAttribute('aria-pressed',st.mode==='learn');$('mFast').setAttribute('aria-pressed',st.mode==='fast');}
+
+function go(id,focus){if(!sec(id))return;st.cur=id;if(location.hash!=='#'+id)history.replaceState(null,'','#'+id);render();$('main').scrollTop=0;if(focus)$('main').querySelector('h2')?.focus?.()}
+function toggle(sid,iid){const set=sel(sid);set.has(iid)?set.delete(iid):set.add(iid);if(st.mode==='learn'&&IDX[sid+'/'+iid].i.d)st.look[sid]=iid;render()}
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),1800)}
+
+// ---------- Eventos ----------
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.s){go(b.dataset.s);if(innerWidth<1180)$('note').classList.remove('open');return}
+  if(b.dataset.go){go(b.dataset.go);return}
+  if(b.dataset.t&&!b.closest('#res')){toggle(st.cur,b.dataset.t);return}
+  if(b.dataset.i){st.look[st.cur]=st.look[st.cur]===b.dataset.i?null:b.dataset.i;renderMain();return}
+  if(b.hasAttribute('data-close')){st.look[st.cur]=null;renderMain();return}
+  if(b.dataset.add){const [sid,iid]=b.dataset.add.split('/');sel(sid).has(iid)?sel(sid).delete(iid):sel(sid).add(iid);render();renderRes();return}
+  if(b.dataset.see){const [sid,iid]=b.dataset.see.split('/');closeSearch();st.look[sid]=iid;go(sid);return}
+});
+$('main').addEventListener('click',e=>{
+  if(e.target.id==='okB'){st.ok[st.cur]=!st.ok[st.cur];render()}
+  if(e.target.id==='clearDemo'){demo=false;st.sel={};st.ok={};st.free={};st.look={};render();toast('Nota en blanco')}
+});
+$('main').addEventListener('input',e=>{const f=e.target.dataset.free;if(f){st.free[f]=e.target.value;renderNote();renderNav()}});
+$('mLearn').onclick=()=>{st.mode='learn';try{localStorage.setItem('em-mode','learn')}catch(e){}render()};
+$('mFast').onclick=()=>{st.mode='fast';try{localStorage.setItem('em-mode','fast')}catch(e){}render()};
+$('prevB').onclick=()=>{const i=S.findIndex(s=>s.id===st.cur);if(i>0)go(S[i-1].id)};
+$('nextB').onclick=()=>{const i=S.findIndex(s=>s.id===st.cur);if(i<S.length-1)go(S[i+1].id)};
+$('noteB').onclick=()=>$('note').classList.add('open');
+$('closeNote').onclick=()=>$('note').classList.remove('open');
+let copyArmed=false,resetArmed=false;
+$('copy').onclick=async()=>{
+  const r=status(sec('riesgo'));
+  if((r==='none'||r==='p')&&!copyArmed){copyArmed=true;$('copy').textContent='Falta riesgo. ¿Copiar igualmente?';setTimeout(()=>{copyArmed=false;$('copy').textContent='Copiar nota'},5000);return}
+  copyArmed=false;$('copy').textContent='Copiar nota';
+  const t=plain();
+  try{await navigator.clipboard.writeText(t);toast('Nota copiada')}catch(err){const ta=document.createElement('textarea');ta.value=t;document.body.append(ta);ta.select();try{document.execCommand('copy');toast('Nota copiada')}catch(e2){toast('No se pudo copiar: selecciónala a mano')}ta.remove()}
+};
+$('reset').onclick=()=>{
+  if(!resetArmed){resetArmed=true;$('reset').textContent='¿Seguro? Toca otra vez';setTimeout(()=>{resetArmed=false;$('reset').textContent='Empezar de cero'},4000);return}
+  resetArmed=false;$('reset').textContent='Empezar de cero';demo=false;st.sel={};st.ok={};st.free={};st.look={};go(S[0].id);toast('Nota borrada');
+};
+
+// ---------- Buscador ----------
+function search(q){
+  const toks=nrm(q).split(/\s+/).filter(t=>t.length>2);if(!toks.length)return[];
+  const out=[];
+  for(const k in IDX){const {s,g,i}=IDX[k];const term=nrm(i.t),hay=nrm([i.k,i.d,i.e,i.c,g.l].join(' '));let sc=0;
+    toks.forEach(t=>{if(term.includes(t))sc+=5;if(nrm(i.k).includes(t))sc+=3;else if(hay.includes(t))sc+=1});
+    if(sc)out.push({s,g,i,sc})}
+  out.sort((a,b)=>b.sc-a.sc);const top=out[0]?.sc||0;return out.filter(o=>o.sc>=Math.max(2,top/3)).slice(0,10);
+}
+function renderRes(){
+  const q=$('q').value.trim();
+  if(!q){$('res').innerHTML='<div class="empty">Prueba con «oye voces», «se queda en blanco», «repite lo mismo», «no contesta lo que pregunto».</div>';return}
+  const r=search(q);
+  $('res').innerHTML=r.length?r.map(({s,g,i})=>{const on=sel(s.id).has(i.id);return `<div class="r"><span class="rt">${esc(i.t)}</span><span class="rw">${esc(s.name)} › ${esc(g.l)}</span>${i.d?`<span class="rd">${esc(i.d)}</span>`:''}<div class="rb"><button data-add="${s.id}/${i.id}" class="${on?'on':''}">${on?'En la nota ✓':'Añadir a la nota'}</button><button data-see="${s.id}/${i.id}">Ver en su apartado</button></div></div>`}).join(''):'<div class="empty">No encuentro un término para eso. Descríbelo de otra forma o escríbelo en «Matices o cita literal».</div>';
+}
+function openSearch(){$('ov').classList.add('open');$('q').focus();renderRes()}
+function closeSearch(){$('ov').classList.remove('open')}
+$('openSearch').onclick=openSearch;
+$('q').addEventListener('input',renderRes);
+$('ov').addEventListener('click',e=>{if(e.target.id==='ov')closeSearch()});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){closeSearch();$('note').classList.remove('open');return}
+  const typing=/INPUT|TEXTAREA/.test(document.activeElement?.tagName);
+  if(typing||$('ov').classList.contains('open'))return;
+  if(e.key==='/'){e.preventDefault();openSearch()}
+  if(e.key==='ArrowRight')$('nextB').click();
+  if(e.key==='ArrowLeft')$('prevB').click();
+});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h&&h!==st.cur&&sec(h))go(h)});
+const h0=location.hash.slice(1);if(sec(h0))st.cur=h0;
+render();
+}
+</script>
+</body>
+</html>
