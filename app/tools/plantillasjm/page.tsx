@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ClipboardCheck, Clipboard, Sparkles, X } from "lucide-react";
+import { ClipboardCheck, Clipboard, Sparkles, X, ChevronDown } from "lucide-react";
 
 type Plantilla = {
   id: string;
@@ -15,6 +15,7 @@ type PlantillaPlan = {
   descripcion: string;
   texto: string;
   conDetalle?: boolean;
+  grupo?: string;
 };
 
 const PLANTILLAS_EXAMEN: Plantilla[] = [
@@ -271,21 +272,14 @@ const PLANTILLAS_PLAN: PlantillaPlan[] = [
     id: "urgencias-general",
     titulo: "Acudir a urgencias si empeoramiento",
     descripcion: "Instrucción general ante complicaciones o deterioro clínico",
-    texto: "Ante complicaciones o empeoramiento acudirá nuevamente al servicio de urgencias.",
+    texto: "Ante complicaciones o empeoramiento acudirá al servicio de urgencias.",
   },
   {
-    id: "urgencias-autolitica",
-    titulo: "Conducta suicida — acudir a urgencias",
-    descripcion: "Compromiso del paciente ante ideación autolítica emergente",
+    id: "crisis-suicida",
+    titulo: "Conducta suicida — recursos de crisis",
+    descripcion: "Compromiso y recursos ante ideación autolítica emergente",
     texto:
-      "Ante nueva aparición o intensificación de ideación autolítica, se compromete a pedir ayuda y/o acudir al servicio de urgencias.",
-  },
-  {
-    id: "linea-024",
-    titulo: "Línea 024",
-    descripcion: "Recurso de crisis telefónico para conducta suicida",
-    texto:
-      "Teléfono 024: Línea de Atención a la Conducta Suicida (Disponible 24/7 y anónima).",
+      "Ante aparición o intensificación de ideación autolítica, se compromete a pedir ayuda y/o contactar con los siguientes recursos: Teléfono 024 (Línea de Atención a la Conducta Suicida, disponible 24/7 y anónima), 112 (Emergencias) o acudir al centro médico más cercano.",
   },
   {
     id: "conduccion-maquinaria",
@@ -299,12 +293,35 @@ const PLANTILLAS_PLAN: PlantillaPlan[] = [
     titulo: "Abstinencia a tóxicos",
     descripcion: "Recomendación de abstinencia a sustancias",
     texto: "Se recomienda abstinencia a tóxicos.",
+    grupo: "sustancias",
   },
   {
-    id: "cta-zona",
-    titulo: "Acudir al CTA de zona",
-    descripcion: "Derivación a centro de tratamiento de adicciones",
-    texto: "Se indica acudir al Centro de Tratamiento de Adicciones (CTA) de zona para valoración y seguimiento.",
+    id: "cta-coslada",
+    titulo: "CTA Coslada",
+    descripcion: "CTA Coslada — Avda. de España s/n (C.S. Jaime Vera)",
+    texto: "Se indica acudir al Centro de Tratamiento de Adicciones (CTA) de Coslada para valoración y seguimiento. Dirección: Avda. de España s/n (C.S. Jaime Vera), 28822 Coslada. Teléfono: 91 673 39 93. Horario: lunes de 8:00 a 20:00; martes a viernes de 8:00 a 15:00. Se recomienda llamar antes de acudir para confirmar cita y horario.",
+    grupo: "sustancias",
+  },
+  {
+    id: "cta-sanfernando",
+    titulo: "CTA San Fernando de Henares",
+    descripcion: "CTA San Fernando — Plaza Ondarreta s/n",
+    texto: "Se indica acudir al Centro de Tratamiento de Adicciones (CTA) de San Fernando de Henares para valoración y seguimiento. Dirección: Plaza Ondarreta s/n, 28830 San Fernando de Henares. Teléfonos: 91 673 25 11 / 91 673 25 95. Horario: lunes a viernes de 8:00 a 15:00; miércoles hasta las 19:30. Se recomienda llamar antes de acudir para confirmar cita y horario.",
+    grupo: "sustancias",
+  },
+  {
+    id: "cta-mejorada",
+    titulo: "CTA Mejorada del Campo / Velilla",
+    descripcion: "CTA Mejorada del Campo — C/ Federico García Lorca s/n",
+    texto: "Se indica acudir al Centro de Tratamiento de Adicciones (CTA) de Mejorada del Campo para valoración y seguimiento. Dirección: C/ Federico García Lorca s/n, 28840 Mejorada del Campo. Teléfono: 91 668 21 27. Horario: lunes a viernes de 8:00 a 15:00; miércoles también de 16:00 a 18:00 (julio-septiembre solo de 8:00 a 15:00). Se recomienda llamar antes de acudir para confirmar cita y horario.",
+    grupo: "sustancias",
+  },
+  {
+    id: "adcom",
+    titulo: "ADCOM (adicciones comportamentales)",
+    descripcion: "Centro de adicciones comportamentales — Hospital Gregorio Marañón",
+    texto: "Se orienta a solicitar cita en el Centro de Adicciones Comportamentales (ADCOM), Instituto de Psiquiatría y Salud Mental, Hospital Gregorio Marañón (C/ Ibiza 43, Madrid). Atiende juego de apuestas, videojuegos, redes sociales, compra compulsiva y conducta sexual compulsiva, en personas a partir de 12 años con aseguramiento público en la Comunidad de Madrid. No requiere derivación: cita directa en https://citawebadcom.sanidadmadrid.org",
+    grupo: "sustancias",
   },
   {
     id: "control-map",
@@ -321,7 +338,7 @@ const PLANTILLAS_PLAN: PlantillaPlan[] = [
   },
 ];
 
-type Seccion = "examen" | "plan";
+type Seccion = "examen" | "plan" | "hc";
 
 export default function PlantillasJM() {
   const [seccion, setSeccion] = useState<Seccion>("examen");
@@ -339,6 +356,53 @@ export default function PlantillasJM() {
   const [textoPlanLibre, setTextoPlanLibre] = useState("");
   const [textoCita, setTextoCita] = useState("");
   const [copiadoPlanJunto, setCopiadoPlanJunto] = useState(false);
+  const [gruposAbiertos, setGruposAbiertos] = useState<Set<string>>(new Set());
+
+  function toggleGrupo(nombre: string) {
+    setGruposAbiertos(prev => {
+      const next = new Set(prev);
+      next.has(nombre) ? next.delete(nombre) : next.add(nombre);
+      return next;
+    });
+  }
+
+  const [hc, setHc] = useState({
+    motivo: "",
+    apMedico: "",
+    tratHabitual: "",
+    apSaludMental: "",
+    toxicos: "",
+    afSaludMental: "",
+    episodio: "",
+    examen: "",
+    juicio: "",
+    plan: "",
+  });
+  const [copiadoHC, setCopiadoHC] = useState(false);
+
+  const textoHC = [
+    hc.motivo.trim()       && `Motivo de consulta:\n${hc.motivo.trim()}`,
+    hc.apMedico.trim()     && `AP médico-quirúrgicos:\n${hc.apMedico.trim()}`,
+    hc.tratHabitual.trim() && `Tratamiento habitual:\n${hc.tratHabitual.trim()}`,
+    hc.apSaludMental.trim()&& `AP en salud mental:\n${hc.apSaludMental.trim()}`,
+    hc.toxicos.trim()      && `Hábitos tóxicos:\n${hc.toxicos.trim()}`,
+    hc.afSaludMental.trim()&& `AF en salud mental:\n${hc.afSaludMental.trim()}`,
+    hc.episodio.trim()     && `Episodio actual:\n${hc.episodio.trim()}`,
+    hc.examen.trim()       && `Examen mental:\n${hc.examen.trim()}`,
+    hc.juicio.trim()       && `Juicio clínico:\n${hc.juicio.trim()}`,
+    hc.plan.trim()         && `Plan:\n${hc.plan.trim()}`,
+  ].filter(Boolean).join("\n\n");
+
+  async function copiarHC() {
+    if (!textoHC) return;
+    await navigator.clipboard.writeText(textoHC);
+    setCopiadoHC(true);
+    setTimeout(() => setCopiadoHC(false), 2000);
+  }
+
+  function limpiarHC() {
+    setHc({ motivo: "", apMedico: "", tratHabitual: "", apSaludMental: "", toxicos: "", afSaludMental: "", episodio: "", examen: "", juicio: "", plan: "" });
+  }
 
   const [genero, setGenero] = useState<"m" | "f">("m");
 
@@ -445,6 +509,16 @@ export default function PlantillasJM() {
 
         {/* Tabs de sección */}
         <div className="mb-8 flex gap-1 rounded-lg bg-slate-100 p-1">
+          <button
+            onClick={() => setSeccion("hc")}
+            className={`flex-1 rounded-md px-4 py-2 text-sm font-medium transition-colors ${
+              seccion === "hc"
+                ? "bg-white text-slate-800 shadow-sm"
+                : "text-slate-500 hover:text-slate-700"
+            }`}
+          >
+            HC
+          </button>
           <button
             onClick={() => setSeccion("examen")}
             className={`flex-1 rounded-md px-4 py-2 text-sm font-medium transition-colors ${
@@ -644,79 +718,104 @@ export default function PlantillasJM() {
             />
 
             {/* Checklist */}
-            {PLANTILLAS_PLAN.map((p) => {
-              const activo = seleccionadosPlan.has(p.id);
-              const header = (
-                <div className="flex items-start gap-3 px-5 py-4">
-                  <div className={`mt-0.5 shrink-0 h-4 w-4 rounded border flex items-center justify-center transition-colors ${
-                    activo ? "bg-white border-white" : "border-slate-300 bg-white"
-                  }`}>
-                    {activo && (
-                      <svg viewBox="0 0 10 10" className="h-2.5 w-2.5" fill="none">
-                        <path d="M1.5 5L4 7.5L8.5 2.5" stroke="#1e293b" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <p className={`text-xs font-semibold leading-tight ${activo ? "text-white" : "text-slate-700"}`}>
-                      {p.titulo}
-                    </p>
-                    <p className={`mt-0.5 text-xs leading-tight ${activo ? "text-slate-300" : "text-slate-400"}`}>
-                      {p.descripcion}
-                    </p>
-                    <p className={`mt-2 font-mono text-sm leading-relaxed ${activo ? "text-slate-200" : "text-slate-600"}`}>
-                      {p.texto}
-                    </p>
-                  </div>
-                </div>
-              );
+            {(() => {
+              const itemsNormales = PLANTILLAS_PLAN.filter(p => !p.grupo);
+              const itemsSustancias = PLANTILLAS_PLAN.filter(p => p.grupo === "sustancias");
+              const haySelSustancias = itemsSustancias.some(p => seleccionadosPlan.has(p.id));
+              const grupoAbierto = gruposAbiertos.has("sustancias");
 
-              if (p.conDetalle) {
+              function renderItem(p: PlantillaPlan) {
+                const activo = seleccionadosPlan.has(p.id);
+                const header = (
+                  <div className="flex items-start gap-3 px-5 py-4">
+                    <div className={`mt-0.5 shrink-0 h-4 w-4 rounded border flex items-center justify-center transition-colors ${
+                      activo ? "bg-white border-white" : "border-slate-300 bg-white"
+                    }`}>
+                      {activo && (
+                        <svg viewBox="0 0 10 10" className="h-2.5 w-2.5" fill="none">
+                          <path d="M1.5 5L4 7.5L8.5 2.5" stroke="#1e293b" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className={`text-xs font-semibold leading-tight ${activo ? "text-white" : "text-slate-700"}`}>
+                        {p.titulo}
+                      </p>
+                      <p className={`mt-0.5 text-xs leading-tight ${activo ? "text-slate-300" : "text-slate-400"}`}>
+                        {p.descripcion}
+                      </p>
+                      <p className={`mt-2 font-mono text-sm leading-relaxed ${activo ? "text-slate-200" : "text-slate-600"}`}>
+                        {p.texto}
+                      </p>
+                    </div>
+                  </div>
+                );
+
+                if (p.conDetalle) {
+                  return (
+                    <div
+                      key={p.id}
+                      className={`rounded-lg text-left transition-all shadow-sm ${
+                        activo ? "bg-slate-800 ring-1 ring-slate-700" : "bg-white ring-1 ring-slate-200"
+                      }`}
+                    >
+                      <button onClick={() => togglePlan(p.id)} className="w-full text-left">{header}</button>
+                      {activo && (
+                        <div className="px-5 pb-4">
+                          <textarea
+                            value={textoCita}
+                            onChange={(e) => setTextoCita(e.target.value)}
+                            rows={2}
+                            placeholder="Datos de la cita (fecha, hora, lugar…)"
+                            onClick={(e) => e.stopPropagation()}
+                            className="w-full rounded-md border border-slate-600 bg-slate-700 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none resize-none"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+
                 return (
-                  <div
+                  <button
                     key={p.id}
-                    className={`rounded-lg text-left transition-all shadow-sm ${
-                      activo
-                        ? "bg-slate-800 ring-1 ring-slate-700"
-                        : "bg-white ring-1 ring-slate-200"
+                    onClick={() => togglePlan(p.id)}
+                    className={`w-full rounded-lg text-left transition-all shadow-sm ${
+                      activo ? "bg-slate-800 ring-1 ring-slate-700" : "bg-white ring-1 ring-slate-200 hover:ring-slate-300"
                     }`}
                   >
-                    <button
-                      onClick={() => togglePlan(p.id)}
-                      className="w-full text-left"
-                    >
-                      {header}
-                    </button>
-                    {activo && (
-                      <div className="px-5 pb-4">
-                        <textarea
-                          value={textoCita}
-                          onChange={(e) => setTextoCita(e.target.value)}
-                          rows={2}
-                          placeholder="Datos de la cita (fecha, hora, lugar…)"
-                          onClick={(e) => e.stopPropagation()}
-                          className="w-full rounded-md border border-slate-600 bg-slate-700 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none resize-none"
-                        />
-                      </div>
-                    )}
-                  </div>
+                    {header}
+                  </button>
                 );
               }
 
               return (
-                <button
-                  key={p.id}
-                  onClick={() => togglePlan(p.id)}
-                  className={`w-full rounded-lg text-left transition-all shadow-sm ${
-                    activo
-                      ? "bg-slate-800 ring-1 ring-slate-700"
-                      : "bg-white ring-1 ring-slate-200 hover:ring-slate-300"
-                  }`}
-                >
-                  {header}
-                </button>
+                <>
+                  {itemsNormales.map(p => renderItem(p))}
+
+                  {/* Grupo sustancias (CAID / ADCOM) */}
+                  <div className="rounded-lg ring-1 ring-slate-200 bg-white shadow-sm overflow-hidden">
+                    <button
+                      onClick={() => toggleGrupo("sustancias")}
+                      className="w-full flex items-center justify-between px-5 py-3.5 text-left hover:bg-slate-50 transition-colors"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold text-slate-700">Consumo de sustancias</span>
+                        {haySelSustancias && (
+                          <span className="h-2 w-2 rounded-full bg-blue-500" />
+                        )}
+                      </div>
+                      <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform ${grupoAbierto ? "rotate-180" : ""}`} />
+                    </button>
+                    {grupoAbierto && (
+                      <div className="border-t border-slate-100 flex flex-col gap-2 p-2">
+                        {itemsSustancias.map(p => renderItem(p))}
+                      </div>
+                    )}
+                  </div>
+                </>
               );
-            })}
+            })()}
 
             {/* Caja de texto combinado */}
             {textoPlanJunto && (
@@ -753,6 +852,78 @@ export default function PlantillasJM() {
                 </div>
               </div>
             )}
+          </div>
+        )}
+
+        {/* Sección: HC Urgencias */}
+        {seccion === "hc" && (
+          <div className="flex flex-col gap-4">
+            {(["motivo", "apMedico", "tratHabitual", "apSaludMental", "toxicos", "afSaludMental", "episodio", "examen", "juicio", "plan"] as const).map(campo => {
+              const labels: Record<typeof campo, { titulo: string; placeholder: string; rows: number }> = {
+                motivo:        { titulo: "Motivo de consulta",        placeholder: "¿Por qué consulta ahora?",                                                   rows: 2 },
+                apMedico:      { titulo: "AP médico-quirúrgicos",     placeholder: "Enfermedades, cirugías, alergias…",                                          rows: 2 },
+                tratHabitual:  { titulo: "Tratamiento habitual",      placeholder: "Fármacos, dosis, adherencia…",                                              rows: 2 },
+                apSaludMental: { titulo: "AP en salud mental",        placeholder: "Diagnósticos previos, ingresos, IAL, seguimiento…",                         rows: 3 },
+                toxicos:       { titulo: "Hábitos tóxicos",           placeholder: "Alcohol, cannabis, cocaína, benzodiacepinas…",                              rows: 2 },
+                afSaludMental: { titulo: "AF en salud mental",        placeholder: "Familiares con trastorno mental, suicidio consumado…",                      rows: 2 },
+                episodio:      { titulo: "Episodio actual",           placeholder: "Inicio, evolución, síntomas, contexto, desencadenante…",                    rows: 5 },
+                examen:        { titulo: "Examen mental",             placeholder: "Consciencia, orientación, conducta, lenguaje, pensamiento, afecto, riesgo…", rows: 4 },
+                juicio:        { titulo: "Juicio clínico",            placeholder: "Diagnóstico / impresión diagnóstica",                                       rows: 2 },
+                plan:          { titulo: "Plan",                      placeholder: "Tratamiento, derivación, alta, ingreso, instrucciones…",                    rows: 3 },
+              };
+              const { titulo, placeholder, rows } = labels[campo];
+              return (
+                <div key={campo} className="rounded-lg bg-white ring-1 ring-slate-200 shadow-sm overflow-hidden">
+                  <div className="px-4 pt-3 pb-1">
+                    <label className="text-xs font-semibold uppercase tracking-wide text-slate-400">{titulo}</label>
+                  </div>
+                  <textarea
+                    value={hc[campo]}
+                    onChange={e => setHc(prev => ({ ...prev, [campo]: e.target.value }))}
+                    rows={rows}
+                    placeholder={placeholder}
+                    className="w-full px-4 pb-3 pt-1 text-sm text-slate-700 placeholder:text-slate-300 focus:outline-none resize-none bg-transparent"
+                  />
+                </div>
+              );
+            })}
+
+            <div className="rounded-lg bg-white ring-1 ring-slate-200 shadow-sm overflow-hidden">
+              <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Texto para Selene</p>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={limpiarHC}
+                    className="flex items-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    Limpiar
+                  </button>
+                  <button
+                    onClick={copiarHC}
+                    disabled={!textoHC}
+                    className={`flex items-center gap-1 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      copiadoHC
+                        ? "bg-green-100 text-green-700"
+                        : "bg-slate-800 text-white hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed"
+                    }`}
+                  >
+                    {copiadoHC ? (
+                      <><ClipboardCheck className="h-3.5 w-3.5" />Copiado</>
+                    ) : (
+                      <><Clipboard className="h-3.5 w-3.5" />Copiar todo</>
+                    )}
+                  </button>
+                </div>
+              </div>
+              <textarea
+                readOnly
+                value={textoHC}
+                rows={12}
+                placeholder="El texto aparecerá aquí conforme rellenes los campos de arriba…"
+                className="w-full px-5 py-4 font-mono text-sm leading-relaxed text-slate-700 placeholder:text-slate-300 focus:outline-none resize-none bg-transparent"
+              />
+            </div>
           </div>
         )}
 

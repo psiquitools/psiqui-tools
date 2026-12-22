@@ -1,982 +1,1100 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import {
-  Brain, Download, ChevronLeft, ChevronRight, Check, AlertTriangle,
-  Loader2, Clipboard, ClipboardCheck, GripVertical, Info,
+  Search, ChevronLeft, ChevronRight, ChevronDown, X, Info, AlertTriangle,
+  AlertCircle, Copy, BookOpen, Zap, GripVertical, ArrowUp, ArrowDown,
 } from "lucide-react";
-import jsPDF from "jspdf";
+import {
+  SECCIONES, IDX, MSG_ORGANICO, MSG_URGENCIA, MSG_FARMACO,
+  type Apartado, type Termino,
+} from "./data";
 
-/* ==================== TIPOS ==================== */
+// ─── tipos de estado ──────────────────────────────────────────────────────────
 
-type SeccionData = { opciones: string[]; texto: string };
+type Modo = "learn" | "fast";
+type ApartadoStatus = "none" | "ok" | "f" | "p";
 
-type ExamenMentalData = {
-  aspecto: SeccionData;
-  conscienciaOrientacion: SeccionData;
-  contacto: SeccionData;
-  psicomotricidad: SeccionData;
-  sustancias: SeccionData;
-  discurso: SeccionData;
-  animo: SeccionData;
-  afecto: SeccionData;
-  hedonia: SeccionData;
-  pensamiento: SeccionData;
-  sensopercepcion: SeccionData;
-  riesgo: SeccionData;
-  biorritmos: SeccionData;
-  juicioInsight: SeccionData;
+type Alerta = {
+  tipo: "u" | "o" | "f" | "r";
+  mensaje: string;
+  terminos: string[];
+  irA?: string;
 };
 
-/* ==================== ESTADO INICIAL ==================== */
+// ─── utilidades ───────────────────────────────────────────────────────────────
 
-const estadoInicial: ExamenMentalData = {
-  aspecto: { opciones: [], texto: "" },
-  conscienciaOrientacion: { opciones: [], texto: "" },
-  contacto: { opciones: [], texto: "" },
-  psicomotricidad: { opciones: [], texto: "" },
-  sustancias: { opciones: [], texto: "" },
-  discurso: { opciones: [], texto: "" },
-  animo: { opciones: [], texto: "" },
-  afecto: { opciones: [], texto: "" },
-  hedonia: { opciones: [], texto: "" },
-  pensamiento: { opciones: [], texto: "" },
-  sensopercepcion: { opciones: [], texto: "" },
-  riesgo: { opciones: [], texto: "" },
-  biorritmos: { opciones: [], texto: "" },
-  juicioInsight: { opciones: [], texto: "" },
-};
+const nrm = (s: string) =>
+  s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-/* ==================== OPCIONES AGRUPADAS ==================== */
+function cap(s: string) {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
 
-type GrupoOpciones = { label: string; opciones: string[]; columnas?: number; span?: number; info?: string };
+// ─── lógica de estado ─────────────────────────────────────────────────────────
 
-const seccionesAgrupadas: Record<keyof ExamenMentalData, GrupoOpciones[]> = {
-  aspecto: [
-    {
-      label: "Aspecto general", opciones: [
-        "Cuidado", "Descuidado", "Acorde a la situación",
-        "Aparenta la edad referida", "Aparenta más edad", "Aparenta menos edad",
-      ]
-    },
-    {
-      label: "Vestimenta", opciones: [
-        "Adecuada al contexto", "Inadecuada al contexto", "Llamativa o extravagante",
-      ]
-    },
-    {
-      label: "Estado nutricional", opciones: [
-        "Conservado", "Bajo peso aparente", "Sobrepeso aparente",
-      ]
-    },
-  ],
-  conscienciaOrientacion: [
-    {
-      label: "Consciencia", opciones: [
-        "Consciente", "Obnubilación leve", "Obnubilación moderada", "Obnubilación grave", "Estuporoso",
-      ]
-    },
-    {
-      label: "Orientado", opciones: [
-        "Orientado globalmente", "Orientado en las tres esferas",
-      ]
-    },
-    {
-      label: "Desorientado en", opciones: [
-        "Tiempo", "Espacio", "Persona",
-      ]
-    },
-  ],
-  contacto: [
-    {
-      label: "Colaboración", opciones: [
-        "Colaborador", "Colaborador parcial", "Actitud reservada",
-        "Suspicaz", "Hostil", "Negativista",
-      ]
-    },
-    {
-      label: "Atención", opciones: [
-        "Atento", "Inatento", "Distráctil",
-      ]
-    },
-    {
-      label: "Contacto", opciones: [
-        "Contacto sintónico", "Contacto distante", "Escasa reciprocidad emocional",
-      ]
-    },
-  ],
-  psicomotricidad: [
-    { label: "Sin alteraciones", opciones: ["Sin alteraciones de la psicomotricidad"] },
-    {
-      label: "Aumentada", opciones: [
-        "Inquietud psicomotriz leve", "Inquietud psicomotriz moderada", "Agitación psicomotriz",
-      ]
-    },
-    { label: "Disminuida", opciones: ["Enlentecimiento psicomotor", "Inhibición motora"] },
-    { label: "Otros", opciones: ["Acatisia"], info: "Inquietud motora inducida por antipsicóticos. Frecuentemente confundida con agitación psiquiátrica. Si el paciente empeora tras una inyección antipsicótica, descartar acatisia antes de repetir la dosis." },
-  ],
-  sustancias: [
-    {
-      label: "Estado", opciones: [
-        "Sin signos ni síntomas de intoxicación ni abstinencia",
-        "Signos de intoxicación",
-        "Síntomas de abstinencia leves",
-        "Síntomas de abstinencia moderados",
-        "Síntomas de abstinencia graves",
-      ]
-    },
-  ],
-  discurso: [
-    {
-      label: "Cantidad", opciones: [
-        "Espontáneo", "Cantidad conservada", "Cantidad aumentada / logorrea",
-        "Cantidad disminuida", "Mutismo",
-      ]
-    },
-    {
-      label: "Ritmo", opciones: [
-        "Fluido", "Acelerado / taquipsiquia", "Enlentecido / bradipsiquia", "Latencia aumentada",
-      ]
-    },
-    {
-      label: "Forma", opciones: [
-        "Coherente", "Bien estructurado", "Bien articulado",
-      ]
-    },
-  ],
-  animo: [
-    {
-      label: "Estado de ánimo", opciones: [
-        "Eutímico", "Hipotimia leve", "Hipotimia moderada", "Humor depresivo",
-        "Disfórico", "Eufórico", "Expansivo", "Ansioso", "Lábil", "Irritable",
-      ],
-      info: "Disforia: no es tristeza. Es tensión interna, irritabilidad, malestar difuso — el paciente disfórico parece tenso, no triste. Lábil: variabilidad del ánimo desproporcionada al contexto.",
-    },
-  ],
-  afecto: [
-    {
-      label: "Expresividad", opciones: [
-        "Reactivo", "Rango amplio", "Rango restringido", "Aplanado", "Embotado",
-      ]
-    },
-    {
-      label: "Congruencia", opciones: [
-        "Congruente con el discurso", "Incongruente con el discurso",
-      ]
-    },
-    {
-      label: "Resonancia afectiva", opciones: [
-        "Resonancia afectiva conservada", "Resonancia afectiva disminuida", "Resonancia afectiva ausente",
-      ],
-      info: "Capacidad del paciente de generar una respuesta emocional empática en el entrevistador. Su ausencia — la sensación de entrevista vacía aunque el paciente hable — es síntoma negativo de alta especificidad en esquizofrenia.",
-    },
-  ],
-  hedonia: [
-    {
-      label: "Conservada", opciones: [
-        "Interés conservado", "Ilusión conservada", "Capacidad de disfrute conservada",
-      ]
-    },
-    {
-      label: "Disminuida / ausente", opciones: [
-        "Pérdida del interés", "Pérdida de la ilusión",
-        "Pérdida de la capacidad de disfrute", "Anhedonia completa",
-      ]
-    },
-  ],
-  pensamiento: [
-    {
-      label: "Curso", opciones: [
-        "Sin alteraciones del curso", "Taquipsiquia", "Bradipsiquia",
-        "Fuga de ideas", "Bloqueo del pensamiento", "Perseveración", "Pobreza del pensamiento",
-      ]
-    },
-    {
-      label: "Forma", opciones: [
-        "Sin alteraciones de la forma", "Tangencial", "Circunstancial",
-        "Disgregado", "Incoherente", "Pensamiento concreto", "Neologismos",
-      ]
-    },
-    {
-      label: "Contenido", columnas: 2, span: 2, opciones: [
-        "Sin ideas delirantes ni obsesivas",
-        "Ideación de perjuicio", "Ideación persecutoria", "Ideación autorreferencial",
-        "Ideación de grandiosidad", "Ideación celotípica", "Ideación somática",
-        "Ideas de minusvalía", "Ideas de culpa", "Ideas de desesperanza", "Ideas nihilistas",
-        "Ideas obsesivas", "Ideas fóbicas", "Ideas sobrevaloradas",
-        "Inserción del pensamiento", "Robo del pensamiento", "Difusión del pensamiento",
-      ]
-    },
-  ],
-  sensopercepcion: [
-    { label: "Estado general", opciones: ["Sin alteraciones de la sensopercepción"] },
-    {
-      label: "Auditivas", opciones: [
-        "Alucinaciones auditivas en segunda persona", "Alucinaciones auditivas en tercera persona",
-        "Contenido insultante", "Contenido imperativo",
-      ]
-    },
-    {
-      label: "Otras", opciones: [
-        "Alucinaciones visuales", "Alucinaciones olfativas", "Alucinaciones táctiles",
-        "Alucinaciones cenestésicas", "Alucinaciones hipnagógicas / hipnopómpicas",
-        "Pseudoalucinaciones", "Ilusiones",
-      ]
-    },
-  ],
-  riesgo: [
-    {
-      label: "Ideación autolítica", opciones: [
-        "Sin ideación autolítica",
-        "Ideación pasiva de muerte",
-        "Ideación autolítica sin planificación",
-        "Ideación autolítica con planificación",
-        "Ideación autolítica con intencionalidad activa",
-        "Egodistónica", "Egosintónica",
-      ]
-    },
-    {
-      label: "Conductas autolesivas", opciones: [
-        "Sin conductas autolesivas",
-        "Conductas autolesivas sin intencionalidad suicida (NSSI)",
-      ]
-    },
-    {
-      label: "Heteroagresividad", opciones: [
-        "Sin ideación heteroagresiva", "Ideación heteroagresiva presente",
-      ]
-    },
-  ],
-  biorritmos: [
-    {
-      label: "Sueño", opciones: [
-        "Sueño conservado", "Insomnio de conciliación", "Insomnio de mantenimiento",
-        "Despertar precoz", "Hipersomnia", "Inversión del ritmo sueño-vigilia",
-        "Disminución de la necesidad de sueño sin cansancio",
-      ],
-      info: "Tipo de insomnio orienta diagnósticamente: conciliación → ansiedad; mantenimiento → alcohol, apnea, dolor; despertar precoz → depresión; disminución de necesidad sin cansancio → manía (no es insomnio).",
-    },
-    {
-      label: "Apetito", opciones: [
-        "Apetito conservado", "Hiporexia", "Anorexia con pérdida ponderal",
-        "Hiperfagia", "Aumento ponderal",
-      ]
-    },
-    {
-      label: "Esfera sexual", opciones: [
-        "Libido conservada",
-        "Disminución del deseo sexual",
-        "Aumento del deseo sexual",
-        "Desinhibición sexual",
-        "Conductas sexuales de riesgo",
-      ]
-    },
-  ],
-  juicioInsight: [
-    {
-      label: "Juicio de la realidad", opciones: [
-        "Juicio de la realidad conservado",
-        "Juicio de la realidad parcialmente comprometido",
-        "Juicio de la realidad gravemente comprometido",
-      ]
-    },
-    {
-      label: "Insight", opciones: [
-        "Insight conservado",
-        "Insight parcial: reconoce el malestar pero minimiza la gravedad",
-        "Insight parcial: reconoce la enfermedad pero no la necesidad de tratamiento",
-        "Insight ausente: sin conciencia de enfermedad",
-        "Insight ausente: sin conciencia de necesidad de tratamiento",
-      ]
-    },
-  ],
-};
-
-const gridCols: Record<number, string> = {
-  1: "grid-cols-1",
-  2: "grid-cols-1 md:grid-cols-2",
-  3: "grid-cols-1 md:grid-cols-3",
-  4: "grid-cols-1 md:grid-cols-2 lg:grid-cols-4",
-};
-
-const colSpan: Record<number, string> = {
-  1: "col-span-1",
-  2: "col-span-2",
-};
-
-/* ==================== RIESGO ALTO ==================== */
-
-const OPCIONES_RIESGO_ALTO = [
-  "Ideación autolítica sin planificación",
-  "Ideación autolítica con planificación",
-  "Ideación autolítica con intencionalidad activa",
-];
-
-/* ==================== SECCIONES ==================== */
-
-const secciones: { key: keyof ExamenMentalData; titulo: string }[] = [
-  { key: "aspecto", titulo: "Aspecto" },
-  { key: "conscienciaOrientacion", titulo: "Consciencia y Orientación" },
-  { key: "contacto", titulo: "Actitud y Contacto" },
-  { key: "psicomotricidad", titulo: "Psicomotricidad" },
-  { key: "sustancias", titulo: "Intoxicación / Abstinencia" },
-  { key: "discurso", titulo: "Discurso" },
-  { key: "animo", titulo: "Ánimo" },
-  { key: "afecto", titulo: "Afecto" },
-  { key: "hedonia", titulo: "Capacidad Hedónica" },
-  { key: "pensamiento", titulo: "Pensamiento" },
-  { key: "sensopercepcion", titulo: "Sensopercepción" },
-  { key: "riesgo", titulo: "Riesgo" },
-  { key: "biorritmos", titulo: "Biorritmos" },
-  { key: "juicioInsight", titulo: "Juicio e Insight" },
-];
-
-const TOTAL = secciones.length;
-
-/* ==================== GENERADORES DE TEXTO ==================== */
-
-type GenFn = (opciones: string[], texto: string) => string;
-
-const lc = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
-
-const unir = (items: string[]): string => {
-  const f = items.filter(Boolean);
-  if (!f.length) return "";
-  if (f.length === 1) return f[0];
-  if (f.length === 2) return `${f[0]} y ${f[1]}`;
-  return `${f.slice(0, -1).join(", ")} y ${f[f.length - 1]}`;
-};
-
-const defaultGen: GenFn = (opciones, texto) =>
-  unir([...opciones, texto.trim()].filter(Boolean));
-
-const conscienciaOrientacionGen: GenFn = (opciones, texto) => {
-  const CONSCIENCIA = new Set(["Consciente", "Obnubilación leve", "Obnubilación moderada", "Obnubilación grave", "Estuporoso"]);
-  const ORIENTADO = new Set(["Orientado globalmente", "Orientado en las tres esferas"]);
-  const DESORIENTADO = new Set(["Tiempo", "Espacio", "Persona"]);
-
-  const consciencia = opciones.filter(o => CONSCIENCIA.has(o));
-  const orientado = opciones.filter(o => ORIENTADO.has(o));
-  const desorientado = opciones.filter(o => DESORIENTADO.has(o));
-
-  const frases: string[] = [];
-  if (consciencia.length) frases.push(unir(consciencia));
-  if (orientado.length) frases.push(unir(orientado));
-  if (desorientado.length) frases.push(`Desorientado en ${unir(desorientado.map(lc))}`);
-  if (texto.trim()) frases.push(texto.trim());
-  return frases.join(". ");
-};
-
-const discursoGen: GenFn = (opciones, texto) => {
-  const items = [...opciones.map(lc), texto.trim()].filter(Boolean);
-  return items.length ? `Discurso ${unir(items)}` : "";
-};
-
-const animoGen: GenFn = (opciones, texto) => {
-  const items = [...opciones.map(lc), texto.trim()].filter(Boolean);
-  return items.length ? `Ánimo ${unir(items)}` : "";
-};
-
-const afectoGen: GenFn = (opciones, texto) => {
-  const items = [...opciones.map(lc), texto.trim()].filter(Boolean);
-  return items.length ? `Afecto ${unir(items)}` : "";
-};
-
-const hedoniaGen: GenFn = (opciones, texto) => {
-  if (opciones.includes("Anhedonia completa") && !texto.trim())
-    return "Anhedonia completa";
-
-  const perdidas = opciones.filter(o =>
-    ["Pérdida del interés", "Pérdida de la ilusión", "Pérdida de la capacidad de disfrute"].includes(o)
-  );
-  const otros = opciones.filter(o => !perdidas.includes(o));
-  const frases: string[] = [];
-  if (perdidas.length === 1) frases.push(perdidas[0]);
-  else if (perdidas.length === 2) {
-    const sufijos = perdidas.map(o =>
-      o === "Pérdida del interés" ? "el interés"
-        : o === "Pérdida de la ilusión" ? "la ilusión"
-          : "la capacidad de disfrute"
-    );
-    frases.push(`Pérdida de ${unir(sufijos)}`);
-  } else if (perdidas.length === 3) {
-    frases.push("Pérdida del interés, la ilusión y la capacidad de disfrute");
+function calcStatus(s: Apartado, sel: Record<string, Set<string>>, ok: Record<string, boolean>): ApartadoStatus {
+  const set = sel[s.id] ?? new Set<string>();
+  if (s.must) {
+    const reqCompleto = s.groups
+      .filter(g => g.req)
+      .every(g => g.it.some(i => set.has(i.id)));
+    if (reqCompleto) {
+      return [...set].some(id => !IDX[`${s.id}/${id}`]?.termino.f.includes("n")) ? "f" : "ok";
+    }
+    return set.size > 0 ? "p" : "none";
   }
+  if (set.size > 0)
+    return [...set].some(id => !IDX[`${s.id}/${id}`]?.termino.f.includes("n")) ? "f" : "ok";
+  return ok[s.id] ? "ok" : "none";
+}
 
-  if (otros.length) frases.push(unir(otros));
-  if (texto.trim()) frases.push(texto.trim());
-  return frases.join(". ");
-};
+function calcAlertas(sel: Record<string, Set<string>>, ok: Record<string, boolean>): Alerta[] {
+  const o: string[] = [], u: string[] = [], f: string[] = [], r: string[] = [];
+  SECCIONES.forEach(s => {
+    (sel[s.id] ?? new Set<string>()).forEach(id => {
+      const ref = IDX[`${s.id}/${id}`];
+      if (!ref) return;
+      const flags = ref.termino.f;
+      if (flags.includes("o")) o.push(ref.termino.t);
+      if (flags.includes("u")) u.push(ref.termino.t);
+      if (flags.includes("f")) f.push(ref.termino.t);
+      if (flags.includes("r")) r.push(ref.termino.t);
+    });
+  });
 
-const pensamientoGen: GenFn = (opciones, texto) => {
-  const CURSO = new Set(["Sin alteraciones del curso", "Taquipsiquia", "Bradipsiquia", "Fuga de ideas", "Bloqueo del pensamiento", "Perseveración", "Pobreza del pensamiento"]);
-  const FORMA = new Set(["Sin alteraciones de la forma", "Tangencial", "Circunstancial", "Disgregado", "Incoherente", "Pensamiento concreto", "Neologismos"]);
+  const riesgoS = SECCIONES.find(s => s.id === "riesgo")!;
+  const riesgoCompleto = ["ok", "f"].includes(calcStatus(riesgoS, sel, ok));
+  const alertas: Alerta[] = [];
+  if (u.length) alertas.push({ tipo: "u", mensaje: MSG_URGENCIA, terminos: u });
+  if (r.length && !riesgoCompleto)
+    alertas.push({ tipo: "r", mensaje: "Estos hallazgos obligan a explorar el riesgo, y aún no está completo.", terminos: r, irA: "riesgo" });
+  if (o.length) alertas.push({ tipo: "o", mensaje: MSG_ORGANICO, terminos: o });
+  if (f.length) alertas.push({ tipo: "f", mensaje: MSG_FARMACO, terminos: f });
+  return alertas;
+}
 
-  const curso = opciones.filter(o => CURSO.has(o));
-  const forma = opciones.filter(o => FORMA.has(o));
-  const contenido = opciones.filter(o => !CURSO.has(o) && !FORMA.has(o));
+function generarNota(
+  sel: Record<string, Set<string>>,
+  ok: Record<string, boolean>,
+  free: Record<string, string>,
+): Array<{ apartado: Apartado; texto: string | null }> {
+  return SECCIONES.map(s => {
+    const status = calcStatus(s, sel, ok);
+    const set = sel[s.id] ?? new Set<string>();
+    if (status === "none") return { apartado: s, texto: null };
 
-  const todoNormal =
-    curso.length === 1 && curso[0] === "Sin alteraciones del curso" &&
-    forma.length === 1 && forma[0] === "Sin alteraciones de la forma" &&
-    contenido.length === 1 && contenido[0] === "Sin ideas delirantes ni obsesivas" &&
-    !texto.trim();
-
-  if (todoNormal) return "Sin alteraciones del pensamiento en curso, forma ni contenido";
-
-  const frases: string[] = [];
-  if (curso.length) {
-    const alt = curso.filter(o => o !== "Sin alteraciones del curso");
-    frases.push(alt.length ? unir(alt) : "Curso sin alteraciones");
-  }
-  if (forma.length) {
-    const alt = forma.filter(o => o !== "Sin alteraciones de la forma");
-    frases.push(alt.length ? unir(alt) : "Forma sin alteraciones");
-  }
-  if (contenido.length) frases.push(unir(contenido));
-  if (texto.trim()) frases.push(texto.trim());
-
-  return frases.join(". ");
-};
-
-const sensopercepcionGen: GenFn = (opciones, texto) => {
-  if (opciones.includes("Sin alteraciones de la sensopercepción") && opciones.length === 1 && !texto.trim())
-    return "Sin alteraciones de la sensopercepción";
-
-  const PERSONA = new Set(["Alucinaciones auditivas en segunda persona", "Alucinaciones auditivas en tercera persona"]);
-  const CONTENIDO = new Set(["Contenido insultante", "Contenido imperativo"]);
-
-  const persona = opciones.filter(o => PERSONA.has(o));
-  const contenido = opciones.filter(o => CONTENIDO.has(o));
-  const otras = opciones.filter(o => o !== "Sin alteraciones de la sensopercepción" && !PERSONA.has(o) && !CONTENIDO.has(o));
-
-  const frases: string[] = [];
-  if (persona.length || contenido.length) {
-    const base = persona.length ? unir(persona) : "Alucinaciones auditivas";
-    const cont = contenido.length ? ` de ${unir(contenido.map(lc))}` : "";
-    frases.push(base + cont);
-  }
-  if (otras.length) frases.push(unir(otras));
-  if (texto.trim()) frases.push(texto.trim());
-  return frases.join(". ");
-};
-
-const riesgoGen: GenFn = (opciones, texto) => {
-  const IDEACION = new Set(["Sin ideación autolítica", "Ideación pasiva de muerte", "Ideación autolítica sin planificación", "Ideación autolítica con planificación", "Ideación autolítica con intencionalidad activa"]);
-  const CUALIDAD = new Set(["Egodistónica", "Egosintónica"]);
-  const AUTOLESIVAS = new Set(["Sin conductas autolesivas", "Conductas autolesivas sin intencionalidad suicida (NSSI)"]);
-  const HETERO = new Set(["Sin ideación heteroagresiva", "Ideación heteroagresiva presente"]);
-
-  const ideacion = opciones.filter(o => IDEACION.has(o));
-  const cualidad = opciones.filter(o => CUALIDAD.has(o));
-  const autolesivas = opciones.filter(o => AUTOLESIVAS.has(o));
-  const hetero = opciones.filter(o => HETERO.has(o));
-  const frases: string[] = [];
-
-  if (ideacion.length || cualidad.length) {
-    let frase = ideacion.length ? unir(ideacion) : "";
-    if (cualidad.length) frase += (frase ? `, de carácter ${unir(cualidad.map(lc))}` : unir(cualidad));
-    frases.push(frase);
-  }
-  if (autolesivas.length) frases.push(unir(autolesivas));
-  if (hetero.length) frases.push(unir(hetero));
-  if (texto.trim()) frases.push(texto.trim());
-  return frases.join(". ");
-};
-
-const SEXUAL_MAP: Record<string, string> = {
-  "Libido conservada": "Libido conservada",
-  "Disminución del deseo sexual": "Disminución del deseo sexual referida",
-  "Aumento del deseo sexual": "Aumento del deseo sexual referido",
-  "Desinhibición sexual": "Desinhibición sexual",
-  "Conductas sexuales de riesgo": "Conductas sexuales de riesgo referidas",
-};
-
-const bioritmosGen: GenFn = (opciones, texto) => {
-  const SUENO = new Set(["Sueño conservado", "Insomnio de conciliación", "Insomnio de mantenimiento", "Despertar precoz", "Hipersomnia", "Inversión del ritmo sueño-vigilia", "Disminución de la necesidad de sueño sin cansancio"]);
-  const APETITO = new Set(["Apetito conservado", "Hiporexia", "Anorexia con pérdida ponderal", "Hiperfagia", "Aumento ponderal"]);
-
-  const sueno = opciones.filter(o => SUENO.has(o));
-  const apetito = opciones.filter(o => APETITO.has(o));
-  const sexual = opciones.filter(o => o in SEXUAL_MAP);
-  const frases: string[] = [];
-
-  if (sueno.length) {
-    const alt = sueno.filter(o => o !== "Sueño conservado");
-    frases.push(
-      sueno.includes("Sueño conservado") && !alt.length
-        ? "Sueño conservado"
-        : `Sueño con ${unir(alt.map(lc))}`
-    );
-  }
-  if (apetito.length) frases.push(unir(apetito));
-  if (sexual.length) frases.push(unir(sexual.map(o => SEXUAL_MAP[o])));
-  if (texto.trim()) frases.push(texto.trim());
-  return frases.join(". ");
-};
-
-const juicioInsightGen: GenFn = (opciones, texto) => {
-  const JUICIO = new Set(["Juicio de la realidad conservado", "Juicio de la realidad parcialmente comprometido", "Juicio de la realidad gravemente comprometido"]);
-  const INSIGHT = new Set(["Insight conservado", "Insight parcial: reconoce el malestar pero minimiza la gravedad", "Insight parcial: reconoce la enfermedad pero no la necesidad de tratamiento", "Insight ausente: sin conciencia de enfermedad", "Insight ausente: sin conciencia de necesidad de tratamiento"]);
-
-  const juicio = opciones.filter(o => JUICIO.has(o));
-  const insight = opciones.filter(o => INSIGHT.has(o));
-  const frases: string[] = [];
-  if (juicio.length) frases.push(unir(juicio));
-  if (insight.length) frases.push(unir(insight));
-  if (texto.trim()) frases.push(texto.trim());
-  return frases.join(". ");
-};
-
-const GENERADORES: Partial<Record<keyof ExamenMentalData, GenFn>> = {
-  conscienciaOrientacion: conscienciaOrientacionGen,
-  discurso: discursoGen,
-  animo: animoGen,
-  afecto: afectoGen,
-  hedonia: hedoniaGen,
-  pensamiento: pensamientoGen,
-  sensopercepcion: sensopercepcionGen,
-  riesgo: riesgoGen,
-  biorritmos: bioritmosGen,
-  juicioInsight: juicioInsightGen,
-};
-
-const generarFragmento = (key: keyof ExamenMentalData, opciones: string[], texto: string) =>
-  (GENERADORES[key] ?? defaultGen)(opciones, texto);
-
-/* ==================== COMPONENTE ==================== */
-
-export default function ExamenMentalPage() {
-  const [examen, setExamen] = useState<ExamenMentalData>(estadoInicial);
-  const [paso, setPaso] = useState(0);
-  const [iaLoading, setIaLoading] = useState(false);
-  const [iaError, setIaError] = useState<string | null>(null);
-  const [iaPropuesta, setIaPropuesta] = useState("");
-  const [iaPanel, setIaPanel] = useState(false);
-  const [iaIncongruencias, setIaIncongruencias] = useState<string[]>([]);
-  const [copiado, setCopiado] = useState(false);
-  const [infoAbierta, setInfoAbierta] = useState<string | null>(null);
-  const [ordenSecciones, setOrdenSecciones] = useState<(keyof ExamenMentalData)[]>(
-    secciones.map(s => s.key)
-  );
-  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
-  const dragItem = useRef<number | null>(null);
-  const dragOverItem = useRef<number | null>(null);
-
-  const enResumen = paso === TOTAL;
-
-  const avanzar = useCallback(() => setPaso(p => Math.min(p + 1, TOTAL)), []);
-  const retroceder = useCallback(() => setPaso(p => Math.max(p - 1, 0)), []);
-
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLTextAreaElement) return;
-      if (e.key === "ArrowRight" || e.key === "Enter") avanzar();
-      if (e.key === "ArrowLeft") retroceder();
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [avanzar, retroceder]);
-
-  const toggleOpcion = (key: keyof ExamenMentalData, opcion: string) =>
-    setExamen(prev => ({
-      ...prev,
-      [key]: {
-        ...prev[key],
-        opciones: prev[key].opciones.includes(opcion)
-          ? prev[key].opciones.filter(o => o !== opcion)
-          : [...prev[key].opciones, opcion],
-      },
-    }));
-
-  const cambiarTexto = (key: keyof ExamenMentalData, texto: string) =>
-    setExamen(prev => ({ ...prev, [key]: { ...prev[key], texto } }));
-
-  const generarTexto = () => {
-    const fragmentos = seccionesOrdenadas
-      .map(({ key }) => generarFragmento(key, examen[key].opciones, examen[key].texto))
-      .filter(Boolean);
-    return fragmentos.length ? fragmentos.join(". ") + "." : "";
-  };
-
-  const hayRiesgoAlto = OPCIONES_RIESGO_ALTO.some(o => examen.riesgo.opciones.includes(o));
-
-  const exportarPDF = () => {
-    const doc = new jsPDF();
-    let y = 20;
-    const margin = 20;
-    const width = 170;
-    const lineH = 7;
-
-    doc.setFont("helvetica", "bold");
-    doc.text("EXAMEN MENTAL", 105, y, { align: "center" });
-    y += 14;
-
-    seccionesOrdenadas.forEach(({ key, titulo }) => {
-      const contenido = generarFragmento(key, examen[key].opciones, examen[key].texto);
-      if (!contenido) return;
-
-      doc.setFont("helvetica", "bold");
-      doc.splitTextToSize(titulo.toUpperCase(), width).forEach((l: string) => {
-        if (y > doc.internal.pageSize.getHeight() - margin) { doc.addPage(); y = margin; }
-        doc.text(l, margin, y); y += lineH;
-      });
-
-      doc.setFont("helvetica", "normal");
-      doc.splitTextToSize(contenido + ".", width).forEach((l: string) => {
-        if (y > doc.internal.pageSize.getHeight() - margin) { doc.addPage(); y = margin; }
-        doc.text(l, margin, y); y += lineH;
-      });
-
-      y += 4;
+    const partes: string[] = [];
+    s.groups.forEach(g => {
+      const items = g.it.filter(i => set.has(i.id));
+      if (items.length > 0) {
+        const etiq = g.nl !== undefined ? g.nl : g.l;
+        const frases = items.map(i => i.n).join(", ");
+        partes.push(etiq ? `${etiq}: ${frases}` : frases);
+      } else if (ok[s.id] && g.norm) {
+        partes.push(g.norm);
+      }
     });
 
-    window.open(URL.createObjectURL(doc.output("blob")));
-  };
+    let texto = partes.map(cap).join(". ");
+    if (free[s.id]?.trim()) texto += (texto ? ". " : "") + free[s.id].trim();
+    if (status === "p") texto += (texto ? ". " : "") + "[pendiente: completar exploración de riesgo]";
+    return { apartado: s, texto: texto.replace(/\.\s*\./g, ".") };
+  });
+}
 
-  const estructurarConIA = async () => {
-    const texto = generarTexto();
-    if (!texto) return;
-    setIaLoading(true);
-    setIaError(null);
-    try {
-      const res = await fetch("/api/estructurar-examen-mental", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ texto }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Error desconocido");
-      setIaPropuesta(data.estructurado);
-      setIaIncongruencias(data.incongruencias ?? []);
-      setIaPanel(true);
-    } catch (err) {
-      setIaError(err instanceof Error ? err.message : "Error al conectar con la IA");
-    } finally {
-      setIaLoading(false);
-    }
-  };
+function notaPlana(lineas: ReturnType<typeof generarNota>): string {
+  return lineas.map(l => `${l.apartado.name}. ${l.texto === null ? "[no explorado]" : l.texto.replace(/\.?$/, ".")}`).join("\n");
+}
 
-  const copiarPropuesta = async () => {
-    await navigator.clipboard.writeText(iaPropuesta);
-    setCopiado(true);
-    setTimeout(() => setCopiado(false), 2000);
-  };
+// ─── buscador ─────────────────────────────────────────────────────────────────
 
-  const descartarPropuesta = () => {
-    setIaPanel(false);
-    setIaPropuesta("");
-    setIaIncongruencias([]);
-    setIaError(null);
-  };
+type ResultadoBusqueda = { apartado: Apartado; termino: Termino; puntuacion: number };
 
-  const seccionesOrdenadas = ordenSecciones.map(key => secciones.find(s => s.key === key)!);
+function buscar(q: string): ResultadoBusqueda[] {
+  const toks = nrm(q).split(/\s+/).filter(t => t.length > 2);
+  if (!toks.length) return [];
+  const out: ResultadoBusqueda[] = [];
+  for (const key of Object.keys(IDX)) {
+    const { apartado, termino: i } = IDX[key];
+    const termNrm = nrm(i.t);
+    const haystack = nrm([i.k, i.d, i.e, i.c].join(" "));
+    let sc = 0;
+    toks.forEach(t => {
+      if (termNrm.includes(t)) sc += 5;
+      else if (nrm(i.k).includes(t)) sc += 3;
+      else if (haystack.includes(t)) sc += 1;
+    });
+    if (sc > 0) out.push({ apartado, termino: i, puntuacion: sc });
+  }
+  out.sort((a, b) => b.puntuacion - a.puntuacion);
+  const top = out[0]?.puntuacion ?? 0;
+  return out.filter(r => r.puntuacion >= Math.max(2, top / 3)).slice(0, 10);
+}
 
-  const handleDragStart = (i: number) => { dragItem.current = i; };
-  const handleDragEnter = (i: number) => { dragOverItem.current = i; setDragOverIdx(i); };
-  const handleDrop = () => {
-    if (dragItem.current === null || dragOverItem.current === null || dragItem.current === dragOverItem.current) {
-      setDragOverIdx(null);
-      return;
-    }
-    const newOrder = [...ordenSecciones];
-    const [moved] = newOrder.splice(dragItem.current, 1);
-    newOrder.splice(dragOverItem.current, 0, moved);
-    setOrdenSecciones(newOrder);
-    dragItem.current = null;
-    dragOverItem.current = null;
-    setDragOverIdx(null);
-  };
-  const handleDragEnd = () => { setDragOverIdx(null); };
+// ─── etiquetas de estado ──────────────────────────────────────────────────────
 
-  const seccionActual = !enResumen ? secciones[paso] : null;
+const ETIQ_STATUS: Record<ApartadoStatus, string> = {
+  none: "No explorado",
+  ok: "Sin alteraciones",
+  f: "Con hallazgos",
+  p: "Incompleto",
+};
+
+// ─── colores de alerta ────────────────────────────────────────────────────────
+
+const ALERTA_STYLES: Record<Alerta["tipo"], { bg: string; border: string; text: string; badge: string }> = {
+  u: { bg: "bg-red-50", border: "border-red-300", text: "text-red-800", badge: "bg-red-600 text-white" },
+  r: { bg: "bg-red-50", border: "border-red-300", text: "text-red-800", badge: "bg-red-600 text-white" },
+  o: { bg: "bg-amber-50", border: "border-amber-300", text: "text-amber-800", badge: "bg-amber-500 text-white" },
+  f: { bg: "bg-blue-50", border: "border-blue-300", text: "text-blue-800", badge: "bg-blue-600 text-white" },
+};
+
+const ALERTA_TITULO: Record<Alerta["tipo"], string> = {
+  u: "Posible urgencia: avisa al adjunto",
+  r: "Falta explorar el riesgo",
+  o: "Descarta causa orgánica o tóxica",
+  f: "Revisa causa farmacológica",
+};
+
+// ─── componente: dot de estado ────────────────────────────────────────────────
+
+function StatusDot({ status }: { status: ApartadoStatus }) {
+  const cls = {
+    none: "border-2 border-slate-300",
+    ok: "bg-blue-600 border-2 border-blue-600",
+    f: "bg-blue-600 border-2 border-blue-600 ring-2 ring-blue-200",
+    p: "bg-gradient-to-r from-orange-500 to-transparent border-2 border-orange-500",
+  }[status];
+  return <span className={`inline-block w-3 h-3 rounded-full flex-none ${cls}`} />;
+}
+
+// ─── componente: alerta ───────────────────────────────────────────────────────
+
+function AlertaBanner({ alerta, onIr }: { alerta: Alerta; onIr?: (id: string) => void }) {
+  const [abierta, setAbierta] = useState(false);
+  const st = ALERTA_STYLES[alerta.tipo];
+  return (
+    <div className={`rounded-lg border ${st.bg} ${st.border} overflow-hidden mb-2`}>
+      <button
+        className={`w-full text-left px-3 py-2 flex items-center gap-2 text-sm font-semibold ${st.text}`}
+        onClick={() => setAbierta(x => !x)}
+      >
+        <AlertCircle className="w-4 h-4 flex-none" />
+        {ALERTA_TITULO[alerta.tipo]}
+        <ChevronRight className={`w-4 h-4 ml-auto transition-transform flex-none ${abierta ? "rotate-90" : ""}`} />
+      </button>
+      {abierta && (
+        <div className={`px-3 pb-3 text-sm ${st.text}`}>
+          <p className="mb-2">{alerta.mensaje}</p>
+          <p className="text-xs opacity-70">Por: {alerta.terminos.join(", ")}</p>
+          {alerta.irA && onIr && (
+            <button
+              onClick={() => onIr(alerta.irA!)}
+              className="mt-2 text-xs font-semibold underline"
+            >
+              Ir a Riesgo →
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+// ─── componente: grupo de chips ───────────────────────────────────────────────
+
+function GrupoChips({
+  apartado,
+  grupo,
+  sel,
+  modo,
+  onToggle,
+  onExclSelect,
+  colapsado,
+  onToggleColapsar,
+}: {
+  apartado: Apartado;
+  grupo: Apartado["groups"][0];
+  sel: Set<string>;
+  modo: Modo;
+  onToggle: (id: string) => void;
+  onExclSelect: (id: string, grupoIds: string[]) => void;
+  colapsado: boolean;
+  onToggleColapsar: () => void;
+}) {
+  const [tooltip, setTooltip] = useState<string | null>(null);
+
+  const seleccionados = grupo.it.filter(i => sel.has(i.id));
+  const resumen = seleccionados.map(i => i.t).join(", ");
+
+  const banderaCls = { u: "bg-red-500", o: "bg-amber-500", f: "bg-blue-500" } as const;
+  const grupoIds = grupo.it.map(i => i.id);
+
+  const InfoTooltip = ({ item }: { item: Apartado["groups"][0]["it"][0] }) => (
+    <span
+      className="relative"
+      onMouseEnter={() => setTooltip(item.id)}
+      onMouseLeave={() => setTooltip(null)}
+    >
+      <button
+        onClick={e => { e.stopPropagation(); setTooltip(t => t === item.id ? null : item.id); }}
+        className="p-1 text-slate-400 hover:text-slate-600"
+        aria-label={`Qué es ${item.t}`}
+      >
+        <Info className="w-3.5 h-3.5" />
+      </button>
+      {tooltip === item.id && (
+        <div className="absolute bottom-full left-0 mb-2 w-64 bg-white border border-slate-200 rounded-xl shadow-xl p-3 z-50 text-left pointer-events-none">
+          <p className="font-semibold text-slate-800 text-xs mb-1.5">{item.t}</p>
+          <p className="text-xs text-slate-600 leading-relaxed">{item.d}</p>
+          {item.e && <p className="text-xs text-slate-500 italic mt-2 border-l-2 border-blue-300 pl-2 leading-relaxed">{item.e}</p>}
+          {item.c && <p className="text-xs text-slate-400 mt-2 leading-relaxed"><span className="font-semibold text-slate-500">≠</span> {item.c}</p>}
+        </div>
+      )}
+    </span>
+  );
 
   return (
-    <div className="bg-slate-50 min-h-screen flex flex-col">
-      {/* Barra superior */}
-      <div className="sticky top-[60px] bg-white border-b z-40">
-        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Brain className="w-5 h-5 text-slate-700" />
-            <span className="font-semibold text-slate-800 text-sm">Examen Mental</span>
-          </div>
-          <span className="text-sm text-slate-400">
-            {enResumen ? "Resumen" : `${paso + 1} / ${TOTAL}`}
-          </span>
-        </div>
-        <div className="h-1 bg-slate-100">
-          <div className="h-1 bg-slate-800 transition-all duration-300" style={{ width: `${(paso / TOTAL) * 100}%` }} />
-        </div>
-      </div>
+    <div>
+      {/* ── cabecera colapsable ── */}
+      <button
+        onClick={onToggleColapsar}
+        className="w-full flex items-center gap-2 px-4 py-3 text-left hover:bg-slate-50 transition-colors"
+      >
+        <ChevronDown className={`w-4 h-4 text-slate-400 flex-none transition-transform ${colapsado ? "-rotate-90" : ""}`} />
+        <span className="text-sm font-semibold text-slate-600">{grupo.l}</span>
+        {grupo.req && <span className="text-xs font-semibold text-red-400">oblig.</span>}
+        {colapsado && resumen && (
+          <span className="ml-auto text-sm text-slate-500 truncate max-w-[200px]">{resumen}</span>
+        )}
+        {colapsado && !resumen && (
+          <span className="ml-auto text-xs text-slate-300">—</span>
+        )}
+      </button>
 
-      <div className="max-w-3xl mx-auto w-full px-4 py-8 flex-1 flex flex-col">
-        {!enResumen && seccionActual ? (
-          <>
-            {/* Encabezado */}
-            <div className="mb-8">
-              <p className="text-xs text-slate-400 uppercase tracking-widest mb-2">
-                Sección {paso + 1} de {TOTAL}
-              </p>
-              <h2 className={`text-3xl font-bold ${seccionActual.key === "riesgo" && hayRiesgoAlto ? "text-red-700" : "text-slate-900"}`}>
-                {seccionActual.titulo}
-              </h2>
-              {seccionActual.key === "riesgo" && hayRiesgoAlto && (
-                <div className="mt-3 flex items-center gap-2 text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-4 py-2">
-                  <AlertTriangle className="w-4 h-4 flex-shrink-0" />
-                  Se han registrado indicadores de riesgo elevado.
-                </div>
-              )}
-            </div>
-
-            {/* Opciones en columnas */}
-            {(() => {
-              const grupos = seccionesAgrupadas[seccionActual.key];
-              const totalCols = grupos.reduce((acc, g) => acc + (g.span ?? 1), 0);
-              return (
-                <div className={`grid gap-x-6 gap-y-5 mb-6 ${gridCols[totalCols] ?? "grid-cols-2"}`}>
-                  {grupos.map(grupo => (
-                    <div key={grupo.label} className={colSpan[grupo.span ?? 1]}>
-                      <div className="flex items-center gap-1.5 mb-2">
-                        <p className="text-xs font-semibold text-slate-400 uppercase tracking-widest">
-                          {grupo.label}
-                        </p>
-                        {grupo.info && (
-                          <button
-                            onClick={() => setInfoAbierta(prev => prev === grupo.label ? null : grupo.label)}
-                            className="text-slate-300 hover:text-slate-500 transition-colors flex-shrink-0"
-                          >
-                            <Info className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                      {grupo.info && infoAbierta === grupo.label && (
-                        <div className="mb-2 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 leading-relaxed">
-                          {grupo.info}
-                        </div>
-                      )}
-                      <div className={grupo.columnas === 2 ? "grid grid-cols-1 sm:grid-cols-2 gap-1.5" : "flex flex-col gap-1.5"}>
-                        {grupo.opciones.map(opcion => {
-                          const sel = examen[seccionActual.key].opciones.includes(opcion);
-                          const esAlto = seccionActual.key === "riesgo" && OPCIONES_RIESGO_ALTO.includes(opcion);
-                          return (
-                            <button
-                              key={opcion}
-                              onClick={() => toggleOpcion(seccionActual.key, opcion)}
-                              className={`inline-flex items-start gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all border text-left ${sel
-                                ? esAlto
-                                  ? "bg-red-700 border-red-700 text-white"
-                                  : "bg-slate-800 border-slate-800 text-white"
-                                : esAlto
-                                  ? "bg-white border-red-200 text-red-700 hover:border-red-400"
-                                  : "bg-white border-slate-200 text-slate-700 hover:border-slate-400"
-                                }`}
-                            >
-                              <span className={`w-3.5 h-3.5 flex-shrink-0 mt-0.5 rounded border flex items-center justify-center ${sel ? "bg-white border-white" : esAlto ? "border-red-300" : "border-slate-300"
-                                }`}>
-                                {sel && <Check className={`w-2.5 h-2.5 ${esAlto ? "text-red-700" : "text-slate-800"}`} />}
-                              </span>
-                              {opcion}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              );
-            })()}
-
-            {/* Notas adicionales */}
-            <textarea
-              className="w-full border border-slate-200 rounded-lg p-3 text-sm text-slate-800 bg-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-400 resize-none"
-              placeholder="Notas adicionales (opcional)..."
-              rows={3}
-              value={examen[seccionActual.key].texto}
-              onChange={e => cambiarTexto(seccionActual.key, e.target.value)}
-            />
-
-            {/* Navegación */}
-            <div className="flex justify-between mt-8">
-              <button
-                onClick={retroceder}
-                disabled={paso === 0}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-30 text-sm"
-              >
-                <ChevronLeft className="w-4 h-4" />
-                Anterior
-              </button>
-              <button
-                onClick={avanzar}
-                className="inline-flex items-center gap-2 px-6 py-2.5 bg-slate-800 text-white rounded-lg hover:bg-slate-900 text-sm font-medium"
-              >
-                {paso === TOTAL - 1 ? "Ver resumen" : "Siguiente"}
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-
-            <p className="text-center text-xs text-slate-300 mt-5">
-              Usa las flechas del teclado para navegar · Enter para avanzar
-            </p>
-          </>
-        ) : (
-          <>
-            <div className="mb-8">
-              <h2 className="text-3xl font-bold text-slate-900">Resumen</h2>
-              <p className="text-slate-400 text-sm mt-1">
-                Haz clic en cualquier sección para editarla.
-              </p>
-            </div>
-
-            {hayRiesgoAlto && (
-              <div className="mb-4 flex items-center gap-2 text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-4 py-3">
-                <AlertTriangle className="w-4 h-4 flex-shrink-0" />
-                Se registraron indicadores de riesgo elevado en la sección de Riesgo.
-              </div>
-            )}
-
-            <div className="space-y-2 mb-6">
-              {seccionesOrdenadas.map(({ key, titulo }, i) => {
-                const contenido = generarFragmento(key, examen[key].opciones, examen[key].texto);
-                const esAlerta = key === "riesgo" && hayRiesgoAlto;
-                const pasoOriginal = secciones.findIndex(s => s.key === key);
+      {/* ── contenido ── */}
+      {!colapsado && (
+        <div className="px-4 pb-4">
+          {grupo.excl ? (
+            /* Lista de radio */
+            <div className="space-y-1">
+              {grupo.it.map(item => {
+                const on = sel.has(item.id);
+                const esNeg = item.f.includes("n");
+                const bandera = item.f.includes("u") ? "u" : item.f.includes("o") ? "o" : item.f.includes("f") ? "f" : null;
+                const tieneInfo = modo === "learn" && item.d;
                 return (
                   <div
-                    key={key}
-                    draggable
-                    onDragStart={() => handleDragStart(i)}
-                    onDragEnter={() => handleDragEnter(i)}
-                    onDragOver={e => e.preventDefault()}
-                    onDrop={handleDrop}
-                    onDragEnd={handleDragEnd}
-                    onClick={() => setPaso(pasoOriginal)}
-                    className={`group w-full text-left bg-white rounded-lg px-4 py-3 border transition-all cursor-pointer select-none ${dragOverIdx === i ? "border-slate-400 bg-slate-50 scale-[1.01]" :
-                        esAlerta ? "border-red-200 hover:border-red-300" : "border-slate-100 hover:border-slate-400"
-                      }`}
+                    key={item.id}
+                    className={`flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors ${
+                      on
+                        ? esNeg ? "bg-blue-50" : "bg-blue-600"
+                        : "hover:bg-slate-50"
+                    }`}
                   >
-                    <div className="flex items-start gap-2">
-                      <GripVertical className="w-4 h-4 text-slate-200 group-hover:text-slate-400 flex-shrink-0 mt-0.5 cursor-grab" />
-                      <div className="flex-1 min-w-0">
-                        <div className="flex justify-between items-start gap-3">
-                          <span className={`text-xs font-semibold uppercase tracking-wide ${esAlerta ? "text-red-500" : "text-slate-400"}`}>
-                            {titulo}
-                          </span>
-                          {contenido
-                            ? <Check className="w-4 h-4 text-emerald-500 flex-shrink-0 mt-0.5" />
-                            : <span className="text-xs text-slate-300 flex-shrink-0">Sin datos</span>
-                          }
-                        </div>
-                        {contenido && (
-                          <p className="text-sm text-slate-700 mt-1 line-clamp-2">{contenido}.</p>
-                        )}
+                    <button
+                      onClick={() => onExclSelect(item.id, grupoIds)}
+                      className="flex-1 flex items-center gap-3 text-left min-h-[28px]"
+                      aria-pressed={on}
+                    >
+                      <div className={`w-4 h-4 rounded-full border-2 flex-none flex items-center justify-center transition-colors ${
+                        on
+                          ? esNeg ? "border-blue-400 bg-blue-400" : "border-white bg-white"
+                          : "border-slate-300"
+                      }`}>
+                        {on && <div className={`w-2 h-2 rounded-full ${esNeg ? "bg-white" : "bg-blue-600"}`} />}
                       </div>
-                    </div>
+                      <span className={`text-sm ${on ? esNeg ? "text-blue-800 font-medium" : "text-white font-medium" : "text-slate-700"}`}>
+                        {item.t}
+                      </span>
+                      {bandera && <span className={`w-2 h-2 rounded-full flex-none ${banderaCls[bandera]}`} />}
+                    </button>
+                    {tieneInfo && <InfoTooltip item={item} />}
                   </div>
                 );
               })}
             </div>
-
-            <div className="bg-slate-800 rounded-lg p-5 text-white mb-4">
-              <p className="text-xs font-semibold uppercase tracking-widest text-slate-400 mb-3">
-                Texto generado
-              </p>
-              <p className="text-sm leading-relaxed">
-                {generarTexto() || "No se han registrado datos."}
-              </p>
-            </div>
-
-            {/* Botón IA */}
-            {generarTexto() && !iaPanel && (
-              <button
-                onClick={estructurarConIA}
-                disabled={iaLoading}
-                className="w-full inline-flex items-center justify-center gap-2 py-2.5 mb-4 bg-violet-700 hover:bg-violet-800 disabled:opacity-40 text-white rounded-lg text-sm font-medium transition-all"
-              >
-                {iaLoading
-                  ? <Loader2 className="w-4 h-4 animate-spin" />
-                  : <Brain className="w-4 h-4" />}
-                {iaLoading ? "Mejorando..." : "Mejorar con IA"}
-              </button>
-            )}
-
-            {iaError && (
-              <div className="flex items-center gap-2 text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-4 py-3 mb-4">
-                <AlertTriangle className="w-4 h-4 flex-shrink-0" />
-                {iaError}
-              </div>
-            )}
-
-            {/* Panel IA */}
-            {iaPanel && (
-              <div className="bg-violet-50 border border-violet-200 rounded-xl p-5 mb-4">
-                {iaIncongruencias.length > 0 && (
-                  <div className="mb-4 rounded-lg bg-amber-50 border border-amber-200 px-4 py-3">
-                    <p className="text-xs font-semibold text-amber-700 uppercase tracking-wider mb-2">
-                      Posibles incongruencias
-                    </p>
-                    <ul className="space-y-1.5">
-                      {iaIncongruencias.map((inc, i) => (
-                        <li key={i} className="flex items-start gap-2 text-sm text-amber-700">
-                          <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                          {inc}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                <div className="flex items-center justify-between mb-3">
-                  <span className="text-xs font-semibold text-violet-700 uppercase tracking-wider">
-                    Examen mental en prosa
+          ) : (
+            /* Chips multi-selección */
+            <div className="flex flex-wrap gap-2">
+              {grupo.it.map(item => {
+                const on = sel.has(item.id);
+                const esNeg = item.f.includes("n");
+                const bandera = item.f.includes("u") ? "u" : item.f.includes("o") ? "o" : item.f.includes("f") ? "f" : null;
+                const tieneInfo = modo === "learn" && item.d;
+                return (
+                  <span
+                    key={item.id}
+                    className={`inline-flex items-center rounded-full border overflow-visible text-sm transition-colors ${
+                      on && !esNeg
+                        ? "bg-blue-600 border-blue-600 text-white"
+                        : on && esNeg
+                        ? "bg-blue-50 border-blue-400 text-slate-700"
+                        : "bg-white border-slate-200 text-slate-700 hover:border-slate-300"
+                    }`}
+                  >
+                    <button
+                      onClick={() => onToggle(item.id)}
+                      className="px-3 py-2 min-h-[36px] text-left flex items-center gap-1.5"
+                      aria-pressed={on}
+                    >
+                      {item.t}
+                      {bandera && <span className={`w-2 h-2 rounded-full flex-none ${banderaCls[bandera]}`} />}
+                    </button>
+                    {tieneInfo && (
+                      <span
+                        className="relative"
+                        onMouseEnter={() => setTooltip(item.id)}
+                        onMouseLeave={() => setTooltip(null)}
+                      >
+                        <button
+                          onClick={() => setTooltip(t => t === item.id ? null : item.id)}
+                          className={`px-2 py-2 min-h-[36px] border-l rounded-r-full ${
+                            on && !esNeg ? "border-blue-500 text-blue-200 hover:text-white" : "border-slate-200 text-slate-400 hover:text-slate-600"
+                          }`}
+                          aria-label={`Qué es ${item.t}`}
+                        >
+                          <Info className="w-3.5 h-3.5" />
+                        </button>
+                        {tooltip === item.id && (
+                          <div className="absolute bottom-full right-0 mb-2 w-64 bg-white border border-slate-200 rounded-xl shadow-xl p-3 z-50 text-left pointer-events-none">
+                            <p className="font-semibold text-slate-800 text-xs mb-1.5">{item.t}</p>
+                            <p className="text-xs text-slate-600 leading-relaxed">{item.d}</p>
+                            {item.e && <p className="text-xs text-slate-500 italic mt-2 border-l-2 border-blue-300 pl-2 leading-relaxed">{item.e}</p>}
+                            {item.c && <p className="text-xs text-slate-400 mt-2 leading-relaxed"><span className="font-semibold text-slate-500">≠</span> {item.c}</p>}
+                          </div>
+                        )}
+                      </span>
+                    )}
                   </span>
-                  <span className="text-xs text-violet-400">Editable antes de copiar</span>
-                </div>
-                <textarea
-                  value={iaPropuesta}
-                  onChange={e => setIaPropuesta(e.target.value)}
-                  rows={8}
-                  className="w-full bg-white border border-violet-200 rounded-lg p-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-400 resize-none mb-3"
-                />
-                <div className="flex gap-3">
-                  <button
-                    onClick={descartarPropuesta}
-                    className="px-4 py-2 rounded-lg border border-violet-300 text-violet-700 text-sm hover:bg-violet-100 transition-colors"
-                  >
-                    Descartar
-                  </button>
-                  <button
-                    onClick={copiarPropuesta}
-                    className={`flex-1 inline-flex items-center justify-center gap-2 py-2 rounded-lg text-sm font-medium transition-all ${copiado
-                        ? "bg-emerald-600 text-white"
-                        : "bg-violet-700 hover:bg-violet-800 text-white"
-                      }`}
-                  >
-                    {copiado
-                      ? <ClipboardCheck className="w-4 h-4" />
-                      : <Clipboard className="w-4 h-4" />}
-                    {copiado ? "¡Copiado!" : "Copiar al portapapeles"}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            <div className="flex gap-3">
-              <button
-                onClick={() => setPaso(TOTAL - 1)}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 text-sm"
-              >
-                <ChevronLeft className="w-4 h-4" />
-                Volver
-              </button>
-              <button
-                onClick={exportarPDF}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-slate-800 text-white rounded-lg hover:bg-slate-900 text-sm font-medium"
-              >
-                <Download className="w-4 h-4" />
-                Exportar PDF
-              </button>
+                );
+              })}
             </div>
-          </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── componente: panel de nota ────────────────────────────────────────────────
+
+function PanelNota({
+  lineas,
+  alertas,
+  onIr,
+  onCerrar,
+}: {
+  lineas: ReturnType<typeof generarNota>;
+  alertas: Alerta[];
+  onIr: (id: string) => void;
+  onCerrar?: () => void;
+}) {
+  const [copiado, setCopiado] = useState(false);
+  const [resetArmed, setResetArmed] = useState(false);
+
+  const copiarNota = async () => {
+    const riesgo = SECCIONES.find(s => s.id === "riesgo")!;
+    const linea = lineas.find(l => l.apartado.id === "riesgo");
+    const riesgoPendiente = linea?.texto?.includes("[pendiente") || linea?.texto === null;
+    if (riesgoPendiente && !copiado) {
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 4000);
+      return;
+    }
+    const texto = notaPlana(lineas);
+    try {
+      await navigator.clipboard.writeText(texto);
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = texto;
+      document.body.append(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    }
+    setCopiado(true);
+    setTimeout(() => setCopiado(false), 2000);
+  };
+
+  return (
+    <div className="flex flex-col gap-3 h-full overflow-y-auto p-4">
+      <div className="flex items-center gap-2">
+        <h2 className="text-lg font-bold text-slate-800 flex-1">Nota</h2>
+        {onCerrar && (
+          <button onClick={onCerrar} className="p-1 text-slate-400 hover:text-slate-600">
+            <X className="w-5 h-5" />
+          </button>
         )}
       </div>
+
+      {alertas.length > 0 && (
+        <div>
+          {alertas.map((a, i) => (
+            <AlertaBanner key={i} alerta={a} onIr={onIr} />
+          ))}
+        </div>
+      )}
+
+      <div className="bg-white border border-slate-200 rounded-lg p-3 text-sm leading-relaxed text-slate-700 space-y-2">
+        {lineas.map(l => (
+          <p key={l.apartado.id}>
+            <strong>{l.apartado.name}.</strong>{" "}
+            {l.texto === null ? (
+              <span className="text-slate-400 italic">no explorado</span>
+            ) : (
+              l.texto.split(/(\[pendiente[^\]]*\])/g).map((seg, i) =>
+                seg.startsWith("[pendiente") ? (
+                  <span key={i} className="text-orange-600 font-semibold">{seg}</span>
+                ) : (
+                  <span key={i}>{seg}</span>
+                )
+              )
+            )}
+          </p>
+        ))}
+      </div>
+
+      <div className="flex gap-2">
+        <button
+          onClick={copiarNota}
+          className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg font-semibold text-sm transition-colors ${
+            copiado ? "bg-orange-100 text-orange-700 border border-orange-300" : "bg-slate-800 text-white hover:bg-slate-700"
+          }`}
+        >
+          {copiado ? (
+            <><AlertTriangle className="w-4 h-4" /> Falta riesgo. ¿Copiar igualmente?</>
+          ) : (
+            <><Copy className="w-4 h-4" /> Copiar nota</>
+          )}
+        </button>
+      </div>
+
+      <p className="text-xs text-slate-400 leading-relaxed">
+        Todo ocurre en tu navegador: no se envía ni se guarda nada, y al recargar la página se borra. No escribas nombres ni datos que identifiquen al paciente.
+      </p>
+    </div>
+  );
+}
+
+// ─── componente: buscador ─────────────────────────────────────────────────────
+
+function OverlayBusqueda({
+  sel,
+  onToggle,
+  onIrA,
+  onCerrar,
+}: {
+  sel: Record<string, Set<string>>;
+  onToggle: (sid: string, iid: string) => void;
+  onIrA: (sid: string, iid: string) => void;
+  onCerrar: () => void;
+}) {
+  const [q, setQ] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const resultados = useMemo(() => buscar(q), [q]);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/50 flex items-start justify-center px-4 pt-16"
+      onClick={e => { if (e.target === e.currentTarget) onCerrar(); }}
+    >
+      <div className="bg-white rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden max-h-[80vh] flex flex-col">
+        <div className="p-4 border-b border-slate-100">
+          <label className="block text-lg font-bold text-slate-800 mb-1">¿Cómo describo esto?</label>
+          <p className="text-sm text-slate-500 mb-3">
+            Escribe con tus palabras lo que ves u oyes y te propongo el término técnico.
+          </p>
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <input
+              ref={inputRef}
+              value={q}
+              onChange={e => setQ(e.target.value)}
+              placeholder="Ej: «salta de un tema a otro», «se queda en blanco», «oye voces»…"
+              className="w-full pl-9 pr-4 py-2.5 border border-slate-200 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+        </div>
+        <div className="overflow-y-auto">
+          {!q && (
+            <p className="p-4 text-sm text-slate-400">
+              Prueba con «salta de un tema a otro», «se queda en blanco», «repite lo mismo», «no contesta lo que pregunto»…
+            </p>
+          )}
+          {q && resultados.length === 0 && (
+            <p className="p-4 text-sm text-slate-400">
+              No encuentro un término para eso. Descríbelo de otra forma o escríbelo en «Comentarios».
+            </p>
+          )}
+          {resultados.map(({ apartado, termino }) => {
+            const on = (sel[apartado.id] ?? new Set<string>()).has(termino.id);
+            return (
+              <div key={`${apartado.id}/${termino.id}`} className="px-4 py-3 border-b border-slate-50 hover:bg-slate-50">
+                <p className="font-bold text-slate-800">{termino.t}</p>
+                <p className="text-xs text-slate-400 mb-1">{apartado.name}</p>
+                {termino.d && <p className="text-sm text-slate-600 mb-2">{termino.d}</p>}
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => onToggle(apartado.id, termino.id)}
+                    className={`text-sm font-semibold px-3 py-1.5 rounded-lg border transition-colors ${
+                      on
+                        ? "bg-blue-50 text-blue-700 border-blue-300"
+                        : "bg-slate-800 text-white border-slate-800 hover:bg-slate-700"
+                    }`}
+                  >
+                    {on ? "En la nota ✓" : "Añadir a la nota"}
+                  </button>
+                  <button
+                    onClick={() => { onIrA(apartado.id, termino.id); onCerrar(); }}
+                    className="text-sm text-slate-600 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50"
+                  >
+                    Ver en su apartado
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── página principal ─────────────────────────────────────────────────────────
+
+export default function ExamenMentalV2() {
+  const [cur, setCur] = useState<string>(SECCIONES[0].id);
+  const [modo, setModo] = useState<Modo>(() => {
+    try {
+      const m = localStorage.getItem("em-mode");
+      return m === "fast" || m === "learn" ? m : "learn";
+    } catch { return "learn"; }
+  });
+  const [sel, setSel] = useState<Record<string, Set<string>>>({});
+  const [ok, setOk] = useState<Record<string, boolean>>({});
+  const [free, setFree] = useState<Record<string, string>>({});
+  const [notaAbierta, setNotaAbierta] = useState(false);
+  const [buscadorAbierto, setBuscadorAbierto] = useState(false);
+  const [copiado, setCopiado] = useState(false);
+  const [orden, setOrden] = useState<string[]>(() => {
+    const allIds = SECCIONES.map(s => s.id);
+    try {
+      const saved = JSON.parse(localStorage.getItem("em-order") || "null");
+      if (Array.isArray(saved)) {
+        const filtered = saved.filter((id: string) => allIds.includes(id));
+        const missing = allIds.filter(id => !filtered.includes(id));
+        return [...filtered, ...missing];
+      }
+    } catch {}
+    return allIds;
+  });
+  const [reordenarAbierto, setReordenarAbierto] = useState(false);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
+  const dragRef = useRef<string | null>(null);
+
+  const seccionesOrdenadas = useMemo(
+    () => orden.map(id => SECCIONES.find(s => s.id === id)!).filter(Boolean),
+    [orden]
+  );
+
+  const seccionActual = seccionesOrdenadas.find(s => s.id === cur) ?? seccionesOrdenadas[0];
+  const idxActual = seccionesOrdenadas.findIndex(s => s.id === cur);
+
+  useEffect(() => {
+    try { localStorage.setItem("em-order", JSON.stringify(orden)); } catch {}
+  }, [orden]);
+
+  const moverSeccion = (id: string, dir: -1 | 1) => {
+    setOrden(prev => {
+      const arr = [...prev];
+      const i = arr.indexOf(id);
+      const j = i + dir;
+      if (j < 0 || j >= arr.length) return prev;
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+      return arr;
+    });
+  };
+
+  const reordenarDrop = (fromId: string, toId: string) => {
+    setOrden(prev => {
+      const arr = [...prev];
+      const from = arr.indexOf(fromId);
+      const to = arr.indexOf(toId);
+      if (from === -1 || to === -1 || from === to) return prev;
+      arr.splice(from, 1);
+      arr.splice(to, 0, fromId);
+      return arr;
+    });
+  };
+
+  // hash navigation
+  useEffect(() => {
+    const hash = location.hash.slice(1);
+    if (hash && SECCIONES.some(s => s.id === hash)) setCur(hash);
+
+    const onHash = () => {
+      const h = location.hash.slice(1);
+      if (h && SECCIONES.some(s => s.id === h)) setCur(h);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  // keyboard shortcuts
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = /INPUT|TEXTAREA/.test((document.activeElement as Element)?.tagName ?? "");
+      if (e.key === "Escape") { setBuscadorAbierto(false); setNotaAbierta(false); return; }
+      if (typing || buscadorAbierto) return;
+      if (e.key === "/") { e.preventDefault(); setBuscadorAbierto(true); }
+      if (e.key === "ArrowRight" && idxActual < seccionesOrdenadas.length - 1) irA(seccionesOrdenadas[idxActual + 1].id);
+      if (e.key === "ArrowLeft" && idxActual > 0) irA(seccionesOrdenadas[idxActual - 1].id);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [idxActual, buscadorAbierto]);
+
+  const irA = useCallback((id: string) => {
+    setCur(id);
+    history.replaceState(null, "", `#${id}`);
+    setNotaAbierta(false);
+  }, []);
+
+  const setModoGuardado = (m: Modo) => {
+    setModo(m);
+    try { localStorage.setItem("em-mode", m); } catch {}
+  };
+
+  const [colapsados, setColapsados] = useState<Set<string>>(new Set());
+
+  const toggleColapsado = useCallback((sid: string, gid: string) => {
+    const key = `${sid}/${gid}`;
+    setColapsados(prev => {
+      const next = new Set(prev);
+      next.has(key) ? next.delete(key) : next.add(key);
+      return next;
+    });
+  }, []);
+
+  const toggleTerm = useCallback((sid: string, iid: string) => {
+    setSel(prev => {
+      const set = new Set(prev[sid] ?? []);
+      set.has(iid) ? set.delete(iid) : set.add(iid);
+      return { ...prev, [sid]: set };
+    });
+  }, []);
+
+  const exclSelectTerm = useCallback((sid: string, iid: string, grupoIds: string[]) => {
+    setSel(prev => {
+      const set = new Set(prev[sid] ?? []);
+      grupoIds.forEach(id => set.delete(id));
+      set.has(iid) ? set.delete(iid) : set.add(iid);
+      return { ...prev, [sid]: set };
+    });
+  }, []);
+
+  const marcarOk = (sid: string) => {
+    setOk(prev => ({ ...prev, [sid]: !prev[sid] }));
+  };
+
+  const alertas = useMemo(() => calcAlertas(sel, ok), [sel, ok]);
+  const lineas = useMemo(() => generarNota(sel, ok, free), [sel, ok, free]);
+  const countAlertas = alertas.length;
+
+  const statusActual = calcStatus(seccionActual, sel, ok);
+  const hayHallazgos = [...(sel[cur] ?? [])].some(id => !IDX[`${cur}/${id}`]?.termino.f.includes("n"));
+
+  return (
+    <div className="bg-slate-50 min-h-screen">
+      {/* ─── aviso privacidad ─── */}
+      <div className="bg-blue-50 border-b border-blue-200 px-4 py-2 text-xs text-blue-700 text-center">
+        Esta herramienta funciona íntegramente en tu navegador. No guarda ni transmite ningún dato clínico. No introduzcas datos que identifiquen al paciente.
+      </div>
+
+      {/* ─── header ─── */}
+      <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 py-3 flex items-center gap-3 flex-wrap">
+        <h1 className="font-bold text-slate-800 text-lg mr-auto">
+          Examen mental
+          <span className="ml-2 text-xs font-normal text-slate-400">(beta v2)</span>
+        </h1>
+
+        {/* buscador */}
+        <button
+          onClick={() => setBuscadorAbierto(true)}
+          className="flex items-center gap-2 border border-slate-200 rounded-full px-3 py-2 text-sm text-slate-500 hover:bg-slate-50 min-h-[38px]"
+        >
+          <Search className="w-4 h-4" />
+          <span className="hidden sm:inline">¿Cómo describo esto?</span>
+          <span className="hidden sm:inline text-slate-300 text-xs ml-1">/</span>
+        </button>
+
+        {/* modo */}
+        <div className="flex bg-slate-100 rounded-full p-0.5 border border-slate-200">
+          <button
+            onClick={() => setModoGuardado("learn")}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+              modo === "learn" ? "bg-slate-800 text-white" : "text-slate-500 hover:text-slate-700"
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            Aprendizaje
+          </button>
+          <button
+            onClick={() => setModoGuardado("fast")}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+              modo === "fast" ? "bg-slate-800 text-white" : "text-slate-500 hover:text-slate-700"
+            }`}
+          >
+            <Zap className="w-3.5 h-3.5" />
+            Rápido
+          </button>
+        </div>
+      </header>
+
+      {/* ─── píldoras móvil ─── */}
+      <div className="lg:hidden bg-white border-b border-slate-100">
+        <div className="overflow-x-auto flex gap-2 px-4 py-2 items-center">
+          {seccionesOrdenadas.map(s => {
+            const st = calcStatus(s, sel, ok);
+            return (
+              <button
+                key={s.id}
+                onClick={() => irA(s.id)}
+                className={`flex-none flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs border transition-colors min-h-[34px] ${
+                  s.id === cur
+                    ? "bg-slate-800 text-white border-slate-800"
+                    : "bg-white text-slate-600 border-slate-200 hover:border-slate-300"
+                }`}
+              >
+                <StatusDot status={st} />
+                {s.name}
+              </button>
+            );
+          })}
+          <button
+            onClick={() => setReordenarAbierto(true)}
+            className="flex-none flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs border border-dashed border-slate-300 text-slate-400 hover:border-slate-400 hover:text-slate-600 min-h-[34px] ml-1"
+            title="Reordenar apartados"
+          >
+            <GripVertical className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* ─── layout principal ─── */}
+      <div className="max-w-[1400px] mx-auto lg:grid lg:grid-cols-[240px_minmax(0,1fr)_340px] lg:min-h-[calc(100vh-120px)]">
+
+        {/* ─── sidebar ─── */}
+        <nav className="hidden lg:block border-r border-slate-200 bg-white sticky top-[105px] self-start overflow-y-auto max-h-[calc(100vh-105px)]">
+          <div className="p-3">
+            {/* progreso */}
+            <div className="px-2 py-3 text-xs text-slate-400">
+              {SECCIONES.filter(s => ["ok", "f"].includes(calcStatus(s, sel, ok))).length} de {SECCIONES.length} explorados
+              <div className="mt-1.5 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                <div
+                  className="h-full bg-blue-500 rounded-full transition-all"
+                  style={{ width: `${(SECCIONES.filter(s => ["ok", "f"].includes(calcStatus(s, sel, ok))).length / SECCIONES.length) * 100}%` }}
+                />
+              </div>
+            </div>
+            {seccionesOrdenadas.map(s => {
+              const st = calcStatus(s, sel, ok);
+              return (
+                <div
+                  key={s.id}
+                  draggable
+                  onDragStart={e => {
+                    dragRef.current = s.id;
+                    e.dataTransfer.effectAllowed = "move";
+                  }}
+                  onDragOver={e => {
+                    e.preventDefault();
+                    if (dragRef.current && dragRef.current !== s.id) setDragOverId(s.id);
+                  }}
+                  onDrop={e => {
+                    e.preventDefault();
+                    if (dragRef.current && dragRef.current !== s.id) reordenarDrop(dragRef.current, s.id);
+                    dragRef.current = null;
+                    setDragOverId(null);
+                  }}
+                  onDragEnd={() => { dragRef.current = null; setDragOverId(null); }}
+                  className={`group flex items-center rounded-lg transition-colors min-h-[42px] select-none ${
+                    dragOverId === s.id ? "ring-2 ring-blue-400 bg-blue-50" : ""
+                  }`}
+                >
+                  <span className="pl-1 pr-0.5 text-slate-300 group-hover:text-slate-400 cursor-grab flex-none">
+                    <GripVertical className="w-3.5 h-3.5" />
+                  </span>
+                  <button
+                    onClick={() => irA(s.id)}
+                    className={`flex-1 flex items-center gap-2 px-2 py-2.5 rounded-lg text-left text-sm transition-colors ${
+                      s.id === cur
+                        ? "bg-slate-800 text-white font-semibold"
+                        : "text-slate-600 hover:bg-slate-50"
+                    }`}
+                  >
+                    <StatusDot status={st} />
+                    <span className="flex-1">{s.name}</span>
+                    {s.must && <span className={`text-xs ${s.id === cur ? "text-slate-300" : "text-red-400"}`}>oblig.</span>}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </nav>
+
+        {/* ─── sección actual ─── */}
+        <main className="p-4 lg:p-6 pb-32 lg:pb-8">
+          {/* cabecera */}
+          <div className="flex items-start gap-3 mb-4 flex-wrap">
+            <div className="flex-1">
+              <h2 className="text-2xl font-bold text-slate-800">
+                {seccionActual.name}
+              </h2>
+              <p className="text-sm text-slate-400 mt-0.5">{ETIQ_STATUS[statusActual]}</p>
+            </div>
+          </div>
+
+          {/* intro en modo aprendizaje */}
+          {modo === "learn" && seccionActual.intro && (
+            <p className="text-sm text-slate-500 mb-4 max-w-prose">{seccionActual.intro}</p>
+          )}
+
+          {/* alertas de esta sección */}
+          {alertas.length > 0 && (
+            <div className="mb-4">
+              {alertas.map((a, i) => (
+                <AlertaBanner key={i} alerta={a} onIr={id => { irA(id); }} />
+              ))}
+            </div>
+          )}
+
+          {/* grupos */}
+          <div className="bg-white rounded-xl border border-slate-200 px-1 py-0 mb-4 divide-y divide-slate-100">
+            {seccionActual.groups.map(g => (
+              <GrupoChips
+                key={g.id}
+                apartado={seccionActual}
+                grupo={g}
+                sel={sel[cur] ?? new Set()}
+                modo={modo}
+                onToggle={iid => toggleTerm(cur, iid)}
+                onExclSelect={(iid, ids) => exclSelectTerm(cur, iid, ids)}
+                colapsado={colapsados.has(`${cur}/${g.id}`)}
+                onToggleColapsar={() => toggleColapsado(cur, g.id)}
+              />
+            ))}
+          </div>
+
+          {/* botón explorado */}
+          {!seccionActual.must && (
+            <button
+              onClick={() => marcarOk(cur)}
+              className={`mb-4 px-4 py-2.5 rounded-lg border text-sm font-medium transition-colors ${
+                ok[cur]
+                  ? "bg-blue-50 border-blue-300 text-blue-700"
+                  : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              {hayHallazgos ? "Resto sin alteraciones" : "Explorado: sin alteraciones"}
+              {ok[cur] && " ✓"}
+            </button>
+          )}
+
+          {/* preguntas y tips (modo aprendizaje) */}
+          {modo === "learn" && (seccionActual.qs || seccionActual.tips) && (
+            <details className="mb-4 border border-slate-200 rounded-xl bg-white overflow-hidden">
+              <summary className="px-4 py-3 font-semibold text-sm text-slate-700 cursor-pointer list-none flex items-center gap-2">
+                <ChevronRight className="w-4 h-4 transition-transform [details[open]_&]:rotate-90" />
+                Preguntas para explorarlo
+              </summary>
+              <div className="px-4 pb-4">
+                {seccionActual.qs && (
+                  <ul className="text-sm text-slate-600 space-y-1.5 list-disc pl-4">
+                    {seccionActual.qs.map((q, i) => <li key={i}>{q}</li>)}
+                  </ul>
+                )}
+                {seccionActual.tips && (
+                  <>
+                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mt-3 mb-1.5">Que no se te pase</p>
+                    <ul className="text-sm text-slate-500 space-y-1.5 list-disc pl-4">
+                      {seccionActual.tips.map((t, i) => <li key={i}>{t}</li>)}
+                    </ul>
+                  </>
+                )}
+              </div>
+            </details>
+          )}
+
+          {/* texto libre */}
+          <div className="mb-4">
+            <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+              Comentarios
+            </label>
+            <textarea
+              className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+              rows={3}
+              placeholder="Lo que no cabe en los botones. Usa comillas para frases literales del paciente."
+              value={free[cur] ?? ""}
+              onChange={e => setFree(prev => ({ ...prev, [cur]: e.target.value }))}
+            />
+          </div>
+
+          {/* navegación */}
+          <div className="flex justify-between gap-3">
+            <button
+              disabled={idxActual === 0}
+              onClick={() => irA(seccionesOrdenadas[idxActual - 1].id)}
+              className="flex items-center gap-1 px-4 py-2 rounded-lg border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <ChevronLeft className="w-4 h-4" /> Anterior
+            </button>
+            {idxActual < seccionesOrdenadas.length - 1 ? (
+              <button
+                onClick={() => irA(seccionesOrdenadas[idxActual + 1].id)}
+                className="flex items-center gap-1 px-4 py-2 rounded-lg bg-slate-800 text-white text-sm font-medium hover:bg-slate-700"
+              >
+                Siguiente: {seccionesOrdenadas[idxActual + 1].name} <ChevronRight className="w-4 h-4" />
+              </button>
+            ) : (
+              <button
+                onClick={() => setNotaAbierta(true)}
+                className="flex items-center gap-1 px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700"
+              >
+                <Copy className="w-4 h-4" /> Ver nota final
+              </button>
+            )}
+          </div>
+        </main>
+
+        {/* ─── panel de nota (desktop) ─── */}
+        <aside className="hidden lg:flex flex-col border-l border-slate-200 bg-white sticky top-[105px] self-start max-h-[calc(100vh-105px)]">
+          <PanelNota lineas={lineas} alertas={alertas} onIr={irA} />
+        </aside>
+      </div>
+
+      {/* ─── barra inferior móvil ─── */}
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-20 bg-white border-t border-slate-200 px-4 py-2.5 flex gap-2 pb-safe">
+        <button
+          disabled={idxActual === 0}
+          onClick={() => irA(seccionesOrdenadas[idxActual - 1].id)}
+          className="flex-1 py-2.5 rounded-lg border border-slate-200 text-sm font-medium text-slate-600 disabled:opacity-40"
+        >
+          ‹ Anterior
+        </button>
+        <button
+          onClick={() => setNotaAbierta(true)}
+          className="flex-1 py-2.5 rounded-lg border border-slate-200 text-sm font-medium text-slate-600 relative"
+        >
+          Nota
+          {countAlertas > 0 && (
+            <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center">
+              {countAlertas}
+            </span>
+          )}
+        </button>
+        {idxActual < seccionesOrdenadas.length - 1 ? (
+          <button
+            onClick={() => irA(seccionesOrdenadas[idxActual + 1].id)}
+            className="flex-[1.4] py-2.5 rounded-lg bg-slate-800 text-white text-sm font-medium"
+          >
+            Siguiente ›
+          </button>
+        ) : (
+          <button
+            onClick={() => setNotaAbierta(true)}
+            className="flex-[1.4] py-2.5 rounded-lg bg-blue-600 text-white text-sm font-medium"
+          >
+            Ver nota
+          </button>
+        )}
+      </div>
+
+      {/* ─── panel nota móvil/tablet (drawer) ─── */}
+      {notaAbierta && (
+        <div
+          className="lg:hidden fixed inset-0 z-40 bg-black/40"
+          onClick={() => setNotaAbierta(false)}
+        >
+          <div
+            className="absolute right-0 top-0 bottom-0 w-full max-w-md bg-white shadow-2xl overflow-y-auto"
+            onClick={e => e.stopPropagation()}
+          >
+            <PanelNota
+              lineas={lineas}
+              alertas={alertas}
+              onIr={id => { irA(id); setNotaAbierta(false); }}
+              onCerrar={() => setNotaAbierta(false)}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* ─── modal reordenar (móvil) ─── */}
+      {reordenarAbierto && (
+        <div
+          className="lg:hidden fixed inset-0 z-50 bg-black/40"
+          onClick={() => setReordenarAbierto(false)}
+        >
+          <div
+            className="absolute bottom-0 left-0 right-0 bg-white rounded-t-2xl shadow-2xl max-h-[80vh] overflow-y-auto"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-4 pt-4 pb-2 border-b border-slate-100">
+              <span className="font-semibold text-slate-800">Ordenar secciones</span>
+              <button onClick={() => setReordenarAbierto(false)}>
+                <X className="w-5 h-5 text-slate-400" />
+              </button>
+            </div>
+            <ul className="px-3 py-2 space-y-1">
+              {seccionesOrdenadas.map((s, idx) => (
+                <li key={s.id} className="flex items-center gap-2 px-2 py-2.5 rounded-lg bg-slate-50">
+                  <span className="flex-1 text-sm text-slate-700">{s.name}</span>
+                  <button
+                    disabled={idx === 0}
+                    onClick={() => moverSeccion(s.id, -1)}
+                    className="p-1.5 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-200 disabled:opacity-20"
+                  >
+                    <ArrowUp className="w-4 h-4" />
+                  </button>
+                  <button
+                    disabled={idx === seccionesOrdenadas.length - 1}
+                    onClick={() => moverSeccion(s.id, 1)}
+                    className="p-1.5 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-200 disabled:opacity-20"
+                  >
+                    <ArrowDown className="w-4 h-4" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="px-4 pb-6 pt-2">
+              <button
+                onClick={() => setReordenarAbierto(false)}
+                className="w-full py-3 rounded-xl bg-slate-800 text-white text-sm font-semibold"
+              >
+                Listo
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ─── overlay buscador ─── */}
+      {buscadorAbierto && (
+        <OverlayBusqueda
+          sel={sel}
+          onToggle={(sid, iid) => toggleTerm(sid, iid)}
+          onIrA={(sid) => { irA(sid); }}
+          onCerrar={() => setBuscadorAbierto(false)}
+        />
+      )}
     </div>
   );
 }

@@ -18,6 +18,7 @@ export type Grupo = {
   nl?: string;     // etiqueta en la nota ('' = sin etiqueta)
   norm?: string;   // frase si no hay hallazgos y está marcado como ok
   req?: boolean;
+  excl?: boolean;  // selección única (radio)
   it: Termino[];
 };
 
@@ -58,7 +59,7 @@ export const SECCIONES: Apartado[] = [
         ],
       },
       {
-        id: 'nut', l: 'Estado nutricional', norm: 'estado nutricional conservado', it: [
+        id: 'nut', l: 'Estado nutricional', norm: 'estado nutricional conservado', excl: true, it: [
           I('nutcons', 'Estado nutricional conservado', 'estado nutricional conservado', '', '', '', '', 'n'),
           I('bajopeso', 'Bajo peso aparente', 'bajo peso aparente',
             'Aspecto demacrado o desnutrido para su estatura y edad.',
@@ -117,7 +118,7 @@ export const SECCIONES: Apartado[] = [
     id: 'conciencia', name: 'Conciencia y atención',
     groups: [
       {
-        id: 'niv', nl: '', l: 'Nivel de conciencia', norm: 'consciente, alerta', it: [
+        id: 'niv', nl: '', l: 'Nivel de conciencia', norm: 'consciente, alerta', excl: true, it: [
           I('vigil', 'Vigil, alerta', 'consciente y alerta', '', '', '', '', 'n'),
           I('somn', 'Somnolencia', 'somnoliento',
             'Tiende a dormirse; difícil de mantener despierto durante la entrevista.',
@@ -239,7 +240,7 @@ export const SECCIONES: Apartado[] = [
     intro: 'Signos observables de intoxicación o abstinencia en el momento de la entrevista.',
     groups: [
       {
-        id: 'tox', nl: '', l: 'Estado', norm: 'sin signos de intoxicación ni abstinencia', it: [
+        id: 'tox', nl: '', l: 'Estado', norm: 'sin signos de intoxicación ni abstinencia', excl: true, it: [
           I('notox', 'Sin signos de intoxicación ni abstinencia', 'sin signos de intoxicación ni abstinencia',
             'No se aprecian signos clínicos sugestivos de consumo activo ni síndrome de abstinencia.',
             '', '', '', 'n'),
@@ -564,7 +565,7 @@ export const SECCIONES: Apartado[] = [
     id: 'afecto', name: 'Afecto y ánimo',
     groups: [
       {
-        id: 'an', l: 'Ánimo', norm: 'eutímico', it: [
+        id: 'an', l: 'Ánimo', norm: 'eutímico', excl: true, it: [
           I('eut', 'Eutímico', 'eutímico', '', '', '', '', 'n'),
           I('hipot', 'Hipotimia', 'ánimo hipotímico',
             'Ánimo bajo, triste o deprimido de forma sostenida.',
@@ -845,7 +846,7 @@ export const SECCIONES: Apartado[] = [
     id: 'juicio', name: 'Juicio e insight',
     groups: [
       {
-        id: 'ins', nl: '', l: 'Conciencia de enfermedad', norm: 'conciencia de enfermedad presente', it: [
+        id: 'ins', nl: '', l: 'Conciencia de enfermedad', norm: 'conciencia de enfermedad presente', excl: true, it: [
           I('inspres', 'Presente', 'conciencia de enfermedad presente', '', '', '', '', 'n'),
           I('inspar', 'Parcial', 'conciencia de enfermedad parcial',
             'Reconoce que algo no está bien, pero no lo atribuye a una enfermedad mental.'),
@@ -855,7 +856,7 @@ export const SECCIONES: Apartado[] = [
         ],
       },
       {
-        id: 'jr', nl: '', l: 'Juicio de realidad', norm: 'juicio de realidad conservado', it: [
+        id: 'jr', nl: '', l: 'Juicio de realidad', norm: 'juicio de realidad conservado', excl: true, it: [
           I('jrcons', 'Conservado', 'juicio de realidad conservado', '', '', '', '', 'n'),
           I('jralt', 'Alterado', 'juicio de realidad alterado',
             'Interpreta la realidad de forma que no se corresponde con los datos objetivos.'),
